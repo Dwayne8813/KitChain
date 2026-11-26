@@ -1,0 +1,61 @@
+{{> head}}
+{{> header}}
+<main class="mx-auto max-w-3xl px-4 py-10">
+  <div class="flex items-center justify-between gap-4">
+    <div>
+      <h1 class="text-2xl font-bold">Record attendance</h1>
+      <p class="mt-2 text-sm text-slate-600">One record per employee per day. Overtime is calculated from time in and time out.</p>
+    </div>
+    <a href="/hr/attendance" class="text-sm font-medium text-emerald-700 hover:underline">Back to attendance</a>
+  </div>
+
+  {{> flash}}
+
+  {{#if errors.length}}
+    <ul class="mt-4 list-disc rounded-lg border border-rose-200 bg-rose-50 px-6 py-3 text-sm text-rose-800">
+      {{#each errors}}<li>{{this}}</li>{{/each}}
+    </ul>
+  {{/if}}
+
+  <form method="post" action="{{formAction}}" class="mt-6 space-y-5 rounded-xl border border-slate-200 bg-white p-6 shadow-sm">
+    <input type="hidden" name="_csrf" value="{{csrfToken}}">
+
+    <div class="grid gap-4 sm:grid-cols-2">
+      <label class="block text-sm font-medium sm:col-span-2">Employee
+        <select name="employee_id" required class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:border-emerald-500 focus:ring-emerald-500">
+          <option value="">Select an employee</option>
+          {{#each employees}}
+            <option value="{{id}}" {{#if (eq id ../record.employee_id)}}selected{{/if}}>{{first_name}} {{last_name}} ({{employee_code}})</option>
+          {{/each}}
+        </select>
+      </label>
+      <label class="block text-sm font-medium">Date
+        <input type="date" name="attendance_date" value="{{record.attendance_date}}" required class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:border-emerald-500 focus:ring-emerald-500">
+      </label>
+      <label class="block text-sm font-medium">Status
+        <select name="status" class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:border-emerald-500 focus:ring-emerald-500">
+          <option value="present" {{#if (eq record.status "present")}}selected{{/if}}>Present</option>
+          <option value="late" {{#if (eq record.status "late")}}selected{{/if}}>Late</option>
+          <option value="half_day" {{#if (eq record.status "half_day")}}selected{{/if}}>Half day</option>
+          <option value="excuse_letter" {{#if (eq record.status "excuse_letter")}}selected{{/if}}>Excuse letter</option>
+          <option value="absent" {{#if (eq record.status "absent")}}selected{{/if}}>Absent</option>
+        </select>
+      </label>
+      <label class="block text-sm font-medium">Time in
+        <input type="time" name="time_in" value="{{record.time_in}}" step="1" class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:border-emerald-500 focus:ring-emerald-500">
+      </label>
+      <label class="block text-sm font-medium">Time out
+        <input type="time" name="time_out" value="{{record.time_out}}" step="1" class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:border-emerald-500 focus:ring-emerald-500">
+      </label>
+      <label class="block text-sm font-medium sm:col-span-2">Remarks
+        <textarea name="remarks" rows="2" class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:border-emerald-500 focus:ring-emerald-500">{{record.remarks}}</textarea>
+      </label>
+    </div>
+
+    <div class="flex gap-3">
+      <button type="submit" class="rounded-lg bg-emerald-600 px-5 py-2 text-sm font-semibold text-white hover:bg-emerald-700">Save attendance</button>
+      <a href="/hr/attendance" class="rounded-lg border border-slate-300 px-5 py-2 text-sm font-medium text-slate-600 hover:bg-slate-50">Cancel</a>
+    </div>
+  </form>
+</main>
+{{> footer}}

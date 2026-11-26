@@ -1,0 +1,106 @@
+{{> head}}
+{{> header}}
+<main class="mx-auto max-w-6xl px-4 py-10">
+  {{> flash}}
+  <h1 class="text-2xl font-bold text-slate-900">Checkout</h1>
+  <p class="mt-1 text-sm text-slate-500">Review your order and enter your contact details.</p>
+
+  <div class="mt-6 grid gap-6 lg:grid-cols-[1fr_20rem]">
+    <form method="post" action="/checkout?_csrf={{csrfToken}}" enctype="multipart/form-data" class="space-y-6 rounded-xl border border-slate-200 bg-white p-6 shadow-sm">
+      <input type="hidden" name="_csrf" value="{{csrfToken}}">
+
+      <section>
+        <h2 class="text-lg font-semibold text-slate-900">Customer details</h2>
+        <div class="mt-4 grid gap-4 sm:grid-cols-2">
+          <div>
+            <label class="block text-sm font-medium" for="name">Full name</label>
+            <input class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2" id="name" name="name" value="{{customer.name}}" required>
+          </div>
+          <div>
+            <label class="block text-sm font-medium" for="phone">Phone number</label>
+            <input class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2" id="phone" name="phone" value="{{customer.phone}}" required>
+          </div>
+          <div class="sm:col-span-2">
+            <label class="block text-sm font-medium" for="email">Email address <span class="text-slate-400">(optional)</span></label>
+            <input class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2" id="email" name="email" type="email" value="{{customer.email}}">
+          </div>
+        </div>
+      </section>
+
+      <section>
+        <h2 class="text-lg font-semibold text-slate-900">Fulfilment</h2>
+        <div class="mt-4 grid gap-4 sm:grid-cols-2">
+          <div>
+            <label class="block text-sm font-medium" for="orderType">Order type</label>
+            <select class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2" id="orderType" name="orderType" required>
+              <option value="pickup">Pickup</option>
+              <option value="delivery">Delivery</option>
+            </select>
+          </div>
+          <div>
+            <label class="block text-sm font-medium" for="deliveryAddress">Delivery address <span class="text-slate-400">(required for delivery)</span></label>
+            <input class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2" id="deliveryAddress" name="deliveryAddress" placeholder="Street, city, landmarks">
+          </div>
+        </div>
+      </section>
+
+      <section>
+        <h2 class="text-lg font-semibold text-slate-900">Payment</h2>
+        <div class="mt-4 grid gap-4 sm:grid-cols-2">
+          <div>
+            <label class="block text-sm font-medium" for="paymentMethod">Payment method</label>
+            <select class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2" id="paymentMethod" name="paymentMethod" required>
+              <option value="cash">Cash</option>
+              <option value="gcash">GCash</option>
+              <option value="cash_on_delivery">Cash on delivery</option>
+            </select>
+          </div>
+          <div>
+            <label class="block text-sm font-medium" for="referenceCode">GCash reference code <span class="text-slate-400">(optional)</span></label>
+            <input class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2" id="referenceCode" name="referenceCode" placeholder="Reference number">
+          </div>
+        </div>
+        <div class="mt-4">
+          <label class="block text-sm font-medium" for="receiptFile">GCash payment receipt <span class="text-slate-400">(required for GCash)</span></label>
+          <input class="mt-1 w-full text-sm" id="receiptFile" name="receiptFile" type="file" accept="image/jpeg,image/png,image/webp,image/gif">
+          <p class="mt-1 text-xs text-slate-500">JPG, PNG, WEBP or GIF, up to 5 MB.</p>
+          {{#if storeSettings.gcash_number}}
+            <p class="mt-2 text-xs text-slate-600">Pay to {{storeSettings.gcash_account_name}} · {{storeSettings.gcash_number}}</p>
+          {{else}}
+            <p class="mt-2 text-xs text-slate-600">Pay to {{storeSettings.gcash_account_name}} using the official GCash QR code at the counter.</p>
+          {{/if}}
+        </div>
+      </section>
+
+      <section>
+        <label class="block text-sm font-medium" for="notes">Notes <span class="text-slate-400">(optional)</span></label>
+        <textarea class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2" id="notes" name="notes" rows="3" maxlength="1000"></textarea>
+      </section>
+
+      <label class="flex items-start gap-3 text-sm text-slate-700">
+        <input class="mt-1" type="checkbox" name="terms" value="on" required>
+        <span>I agree to the terms of service and confirm that the order details above are correct.</span>
+      </label>
+
+      <button class="w-full rounded-lg bg-emerald-600 px-4 py-3 font-semibold text-white hover:bg-emerald-700" type="submit">Place order</button>
+    </form>
+
+    <aside class="h-fit rounded-xl border border-slate-200 bg-white p-6 shadow-sm">
+      <h2 class="text-lg font-semibold text-slate-900">Order summary</h2>
+      <ul class="mt-4 divide-y divide-slate-100 text-sm">
+        {{#each lines}}
+          <li class="flex justify-between gap-3 py-3">
+            <span>{{product.name}} <span class="text-slate-500">x{{quantity}}</span></span>
+            <span class="font-medium">{{currency lineTotal}}</span>
+          </li>
+        {{/each}}
+      </ul>
+      <div class="mt-4 flex justify-between border-t border-slate-200 pt-4 font-semibold">
+        <span>Total</span>
+        <span class="text-emerald-700">{{currency subtotal}}</span>
+      </div>
+      <a href="/cart" class="mt-4 inline-block text-sm text-slate-500 hover:underline">Edit cart</a>
+    </aside>
+  </div>
+</main>
+{{> footer}}

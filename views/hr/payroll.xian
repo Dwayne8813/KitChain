@@ -1,0 +1,83 @@
+{{> head}}
+{{> header}}
+<main class="mx-auto max-w-7xl px-4 py-10">
+  <div>
+    <h1 class="text-2xl font-bold">Payroll</h1>
+    <p class="mt-2 text-sm text-slate-600">Generate pays for a period, review deductions, and release payments.</p>
+  </div>
+
+  {{> flash}}
+
+  <nav class="mt-6 flex flex-wrap gap-2 text-sm">
+    {{#each links}}
+      <a href="{{href}}" class="rounded-full border px-3 py-1 {{#if active}}border-emerald-600 bg-emerald-50 font-semibold text-emerald-700{{else}}border-slate-300 bg-white text-slate-600 hover:bg-slate-50{{/if}}">{{label}}</a>
+    {{/each}}
+  </nav>
+
+  <section class="mt-6 rounded-xl border border-slate-200 bg-white p-6 shadow-sm">
+    <h2 class="text-lg font-semibold">Generate payroll</h2>
+    <p class="mt-1 text-xs text-slate-500">Employees with an existing record for the exact period are skipped.</p>
+    <form method="post" action="/hr/payroll/generate" class="mt-4 flex flex-wrap items-end gap-4 text-sm">
+      <input type="hidden" name="_csrf" value="{{csrfToken}}">
+      <label class="block">Period start
+        <input type="date" name="start_date" value="{{defaultStart}}" required class="mt-1 rounded-lg border border-slate-300 px-3 py-2">
+      </label>
+      <label class="block">Period end
+        <input type="date" name="end_date" value="{{defaultEnd}}" required class="mt-1 rounded-lg border border-slate-300 px-3 py-2">
+      </label>
+      <button type="submit" class="rounded-lg bg-emerald-600 px-5 py-2 font-semibold text-white hover:bg-emerald-700">Generate</button>
+    </form>
+  </section>
+
+  <div class="mt-6 overflow-x-auto rounded-xl border border-slate-200 bg-white shadow-sm">
+    <table class="min-w-full divide-y divide-slate-200 text-sm">
+      <thead class="bg-slate-50 text-left text-xs uppercase tracking-wide text-slate-500">
+        <tr>
+          <th class="px-4 py-3">Employee</th>
+          <th class="px-4 py-3">Period</th>
+          <th class="px-4 py-3">Days</th>
+          <th class="px-4 py-3">Basic pay</th>
+          <th class="px-4 py-3">Overtime</th>
+          <th class="px-4 py-3">Deductions</th>
+          <th class="px-4 py-3">Net pay</th>
+          <th class="px-4 py-3">Status</th>
+          <th class="px-4 py-3">Action</th>
+        </tr>
+      </thead>
+      <tbody class="divide-y divide-slate-100">
+        {{#each payrolls}}
+          <tr>
+            <td class="px-4 py-3">{{#if employee}}{{employee.first_name}} {{employee.last_name}}{{else}}Employee #{{employee_id}}{{/if}}</td>
+            <td class="px-4 py-3 whitespace-nowrap text-xs">{{pay_period_start}} &ndash; {{pay_period_end}}</td>
+            <td class="px-4 py-3">{{days_worked}}</td>
+            <td class="px-4 py-3">{{currency basic_pay}}</td>
+            <td class="px-4 py-3">{{overtime_hours}} h / {{currency overtime_pay}}</td>
+            <td class="px-4 py-3">{{currency total_deductions}}</td>
+            <td class="px-4 py-3 font-semibold">{{currency net_pay}}</td>
+            <td class="px-4 py-3">
+              {{#if (eq payment_status "released")}}
+                <span class="rounded-full bg-emerald-100 px-2 py-1 text-xs font-semibold text-emerald-700">Released {{payment_date}}</span>
+              {{else}}
+                <span class="rounded-full bg-amber-100 px-2 py-1 text-xs font-semibold text-amber-700">Pending</span>
+              {{/if}}
+            </td>
+            <td class="px-4 py-3">
+              {{#if (eq payment_status "pending")}}
+                <form method="post" action="/hr/payroll/release" class="inline">
+                  <input type="hidden" name="_csrf" value="{{csrfToken}}">
+                  <input type="hidden" name="payroll_id" value="{{id}}">
+                  <button type="submit" class="rounded-md bg-slate-800 px-3 py-1 text-xs font-semibold text-white hover:bg-slate-900">Release</button>
+                </form>
+              {{else}}
+                <span class="text-xs text-slate-400">&mdash;</span>
+              {{/if}}
+            </td>
+          </tr>
+        {{else}}
+          <tr><td colspan="9" class="px-4 py-8 text-center text-slate-500">No payroll records yet. Generate a period to get started.</td></tr>
+        {{/each}}
+      </tbody>
+    </table>
+  </div>
+</main>
+{{> footer}}

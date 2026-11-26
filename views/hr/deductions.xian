@@ -1,0 +1,86 @@
+{{> head}}
+{{> header}}
+<main class="mx-auto max-w-7xl px-4 py-10">
+  <div>
+    <h1 class="text-2xl font-bold">{{#if history}}Deduction history{{else}}Deductions{{/if}}</h1>
+    <p class="mt-2 text-sm text-slate-600">Pending deductions are included in payroll and marked processed on release.</p>
+  </div>
+
+  {{> flash}}
+
+  <nav class="mt-6 flex flex-wrap gap-2 text-sm">
+    {{#each links}}
+      <a href="{{href}}" class="rounded-full border px-3 py-1 {{#if active}}border-emerald-600 bg-emerald-50 font-semibold text-emerald-700{{else}}border-slate-300 bg-white text-slate-600 hover:bg-slate-50{{/if}}">{{label}}</a>
+    {{/each}}
+  </nav>
+
+  {{#unless history}}
+    <section class="mt-6 rounded-xl border border-slate-200 bg-white p-6 shadow-sm">
+      <h2 class="text-lg font-semibold">Add pending deduction</h2>
+      <form method="post" action="/hr/deductions" class="mt-4 grid gap-4 text-sm sm:grid-cols-2">
+        <input type="hidden" name="_csrf" value="{{csrfToken}}">
+        <label class="block">Employee
+          <select name="employee_id" required class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2">
+            <option value="">Select an employee</option>
+            {{#each employees}}
+              <option value="{{id}}">{{first_name}} {{last_name}} ({{employee_code}})</option>
+            {{/each}}
+          </select>
+        </label>
+        <label class="block">Deduction date
+          <input type="date" name="deduction_date" required class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2">
+        </label>
+        <label class="block">Type
+          <input type="text" name="deduction_type" placeholder="e.g. Cash advance" required class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2">
+        </label>
+        <label class="block">Amount
+          <input type="number" name="amount" min="0.01" step="0.01" required class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2">
+        </label>
+        <label class="block sm:col-span-2">Description
+          <input type="text" name="description" maxlength="255" class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2">
+        </label>
+        <div class="sm:col-span-2">
+          <button type="submit" class="rounded-lg bg-emerald-600 px-5 py-2 font-semibold text-white hover:bg-emerald-700">Add deduction</button>
+        </div>
+      </form>
+    </section>
+  {{/unless}}
+
+  <div class="mt-6 overflow-x-auto rounded-xl border border-slate-200 bg-white shadow-sm">
+    <table class="min-w-full divide-y divide-slate-200 text-sm">
+      <thead class="bg-slate-50 text-left text-xs uppercase tracking-wide text-slate-500">
+        <tr>
+          <th class="px-4 py-3">Date</th>
+          <th class="px-4 py-3">Employee</th>
+          <th class="px-4 py-3">Type</th>
+          <th class="px-4 py-3">Description</th>
+          <th class="px-4 py-3">Amount</th>
+          <th class="px-4 py-3">Status</th>
+          <th class="px-4 py-3">Payroll</th>
+        </tr>
+      </thead>
+      <tbody class="divide-y divide-slate-100">
+        {{#each deductions}}
+          <tr>
+            <td class="px-4 py-3 whitespace-nowrap">{{deduction_date}}</td>
+            <td class="px-4 py-3">{{#if employee}}{{employee.first_name}} {{employee.last_name}}{{else}}Employee #{{employee_id}}{{/if}}</td>
+            <td class="px-4 py-3">{{deduction_type}}</td>
+            <td class="px-4 py-3 text-slate-500">{{description}}</td>
+            <td class="px-4 py-3">{{currency amount}}</td>
+            <td class="px-4 py-3">
+              {{#if (eq status "processed")}}
+                <span class="rounded-full bg-emerald-100 px-2 py-1 text-xs font-semibold text-emerald-700">Processed</span>
+              {{else}}
+                <span class="rounded-full bg-amber-100 px-2 py-1 text-xs font-semibold text-amber-700">Pending</span>
+              {{/if}}
+            </td>
+            <td class="px-4 py-3">{{#if payroll_id}}#{{payroll_id}}{{else}}&mdash;{{/if}}</td>
+          </tr>
+        {{else}}
+          <tr><td colspan="7" class="px-4 py-8 text-center text-slate-500">No {{#if ../history}}processed{{else}}pending{{/if}} deductions found.</td></tr>
+        {{/each}}
+      </tbody>
+    </table>
+  </div>
+</main>
+{{> footer}}

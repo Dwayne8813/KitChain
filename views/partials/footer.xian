@@ -1,0 +1,13 @@
+<footer class="mt-16 border-t border-slate-200/80 bg-white/70">
+  <div class="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-4 px-4 py-6 text-sm text-slate-500">
+    <div>
+      <div class="font-semibold text-slate-700">KitChain</div>
+      <div>Unified restaurant system</div>
+    </div>
+    {{#if moduleLabel}}
+      <span class="badge bg-emerald-50 text-emerald-700 ring-1 ring-emerald-200" data-module-label="{{moduleLabel}}">{{moduleLabel}}</span>
+    {{/if}}
+  </div>
+</footer>
+</body>
+</html>

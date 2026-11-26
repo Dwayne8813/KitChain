@@ -1,0 +1,101 @@
+{{> head}}
+{{> header}}
+<main class="mx-auto max-w-7xl px-4 py-10">
+  <div class="flex flex-wrap items-center justify-between gap-3">
+    <div>
+      <h1 class="text-2xl font-bold tracking-tight text-slate-900">Reservations</h1>
+      <p class="mt-1 text-sm text-slate-600">Bookings, table assignments, and status changes.</p>
+    </div>
+    <div class="flex flex-wrap gap-3 text-sm">
+      <a href="/reservations/new" class="rounded-lg border border-slate-300 px-4 py-2 hover:bg-slate-50">New booking</a>
+      {{#if isAdmin}}<a href="/reservations/reports" class="rounded-lg bg-emerald-600 px-4 py-2 text-white hover:bg-emerald-700">Reports</a>{{/if}}
+    </div>
+  </div>
+
+  <div class="mt-6">
+    {{> flash}}
+  </div>
+
+  <section class="mt-6 grid gap-3 sm:grid-cols-3 lg:grid-cols-6">
+    {{#each statusCards}}
+      <div class="rounded-xl border border-slate-200 bg-white p-4 shadow-sm">
+        <p class="text-xs uppercase tracking-wide text-slate-500">{{status}}</p>
+        <p class="mt-1 text-2xl font-bold text-slate-900">{{count}}</p>
+      </div>
+    {{/each}}
+  </section>
+
+  <section class="mt-6 rounded-xl border border-slate-200 bg-white p-5 shadow-sm">
+    <form method="get" action="/reservations" class="grid gap-4 sm:grid-cols-4 sm:items-end">
+      <label class="block">
+        <span class="text-sm font-medium text-slate-700">Date</span>
+        <input name="date" type="date" value="{{filters.date}}" class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm">
+      </label>
+      <label class="block sm:col-span-2">
+        <span class="text-sm font-medium text-slate-700">Guest name or phone</span>
+        <input name="q" type="text" value="{{filters.query}}" class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm" placeholder="Search reservations">
+      </label>
+      <label class="block">
+        <span class="text-sm font-medium text-slate-700">Status</span>
+        <select name="status" class="mt-1 w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm">
+          <option value="">All statuses</option>
+          {{#each statuses}}
+            <option value="{{this}}" {{#if (eq ../filters.status this)}}selected{{/if}}>{{this}}</option>
+          {{/each}}
+        </select>
+      </label>
+      <div class="flex gap-3 sm:col-span-4">
+        <button type="submit" class="rounded-lg bg-slate-800 px-4 py-2 text-sm font-semibold text-white hover:bg-slate-900">Filter</button>
+        <a href="/reservations" class="rounded-lg border border-slate-300 px-4 py-2 text-sm hover:bg-slate-50">Reset</a>
+      </div>
+    </form>
+  </section>
+
+  <section class="mt-6 overflow-x-auto rounded-xl border border-slate-200 bg-white shadow-sm">
+    <table class="w-full min-w-[860px] text-left text-sm">
+      <thead class="bg-slate-50 text-xs uppercase tracking-wide text-slate-500">
+        <tr>
+          <th class="px-4 py-3">Ref</th>
+          <th class="px-4 py-3">Guest</th>
+          <th class="px-4 py-3">Date &amp; time</th>
+          <th class="px-4 py-3">Party</th>
+          <th class="px-4 py-3">Table</th>
+          <th class="px-4 py-3">Status</th>
+          <th class="px-4 py-3">Actions</th>
+        </tr>
+      </thead>
+      <tbody class="divide-y divide-slate-100">
+        {{#each reservations}}
+          <tr>
+            <td class="px-4 py-3 font-semibold text-slate-900">#{{this.id}}</td>
+            <td class="px-4 py-3">
+              <p class="font-medium text-slate-800">{{this.customer.name}}</p>
+              <p class="text-xs text-slate-500">{{this.customer.phone}}</p>
+            </td>
+            <td class="px-4 py-3"><p>{{this.reservation_date}}</p><p class="text-xs text-slate-500">{{this.reservation_time}}</p></td>
+            <td class="px-4 py-3">{{this.party_size}}</td>
+            <td class="px-4 py-3">{{this.table.table_number}}</td>
+            <td class="px-4 py-3">{{> reservationStatusBadge status=this.status}}</td>
+            <td class="px-4 py-3">
+              <div class="flex flex-wrap items-center gap-2">
+                {{#if this.canEdit}}
+                  <a href="/reservations/{{this.id}}/edit" class="rounded-md border border-slate-300 px-2.5 py-1 text-xs hover:bg-slate-50">Edit</a>
+                {{/if}}
+                {{#each this.allowedTransitions}}
+                  <form method="post" action="/reservations/{{../id}}/status">
+                    <input type="hidden" name="_csrf" value="{{@root.csrfToken}}">
+                    <input type="hidden" name="status" value="{{this}}">
+                    <button type="submit" class="rounded-md border border-emerald-200 bg-emerald-50 px-2.5 py-1 text-xs font-medium capitalize text-emerald-800 hover:bg-emerald-100">Mark {{this}}</button>
+                  </form>
+                {{/each}}
+              </div>
+            </td>
+          </tr>
+        {{else}}
+          <tr><td colspan="7" class="px-4 py-8 text-center text-sm text-slate-500">No reservations match these filters.</td></tr>
+        {{/each}}
+      </tbody>
+    </table>
+  </section>
+</main>
+{{> footer}}

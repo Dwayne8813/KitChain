@@ -1,0 +1,28 @@
+{{> head}}
+{{> header}}
+<main class="mx-auto max-w-md px-4 py-12">
+  <h1 class="mb-6 text-2xl font-bold">Create an account</h1>
+  {{> flash}}
+  <form method="post" action="/register" class="space-y-4 rounded-xl bg-white p-6 shadow-sm">
+    <input type="hidden" name="_csrf" value="{{csrfToken}}">
+    <div>
+      <label class="block text-sm font-medium" for="full_name">Full name</label>
+      <input class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2" id="full_name" name="full_name" required>
+    </div>
+    <div>
+      <label class="block text-sm font-medium" for="email">Email</label>
+      <input class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2" id="email" name="email" type="email" required>
+    </div>
+    <div>
+      <label class="block text-sm font-medium" for="phone">Phone</label>
+      <input class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2" id="phone" name="phone">
+    </div>
+    <div>
+      <label class="block text-sm font-medium" for="password">Password</label>
+      <input class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2" id="password" name="password" type="password" minlength="12" required>
+      <p class="mt-1 text-xs text-slate-500">At least 12 characters.</p>
+    </div>
+    <button class="w-full rounded-lg bg-emerald-600 px-4 py-2 text-white hover:bg-emerald-700" type="submit">Register</button>
+  </form>
+</main>
+{{> footer}}

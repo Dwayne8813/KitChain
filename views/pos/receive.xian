@@ -1,0 +1,75 @@
+{{> head}}
+{{> header}}
+<main class="mx-auto max-w-5xl px-4 py-10">
+  <div class="flex flex-wrap items-center justify-between gap-3">
+    <div>
+      <h1 class="text-2xl font-bold">Receive stock</h1>
+      <p class="mt-2 text-sm text-slate-600">Record a purchase delivery and update product cost.</p>
+    </div>
+    <a class="text-sm font-medium text-emerald-700 hover:underline" href="/pos">Back to terminal</a>
+  </div>
+
+  {{> flash}}
+
+  <div class="mt-6 grid gap-6 lg:grid-cols-[minmax(0,1fr)_320px]">
+    <form method="post" action="/pos/receive" class="rounded-xl border border-slate-200 bg-white p-6 shadow-sm">
+      <input type="hidden" name="_csrf" value="{{csrfToken}}">
+      <h2 class="text-lg font-semibold">New delivery</h2>
+
+      <div class="mt-4 grid gap-4 sm:grid-cols-2">
+        <div>
+          <label class="block text-sm font-medium text-slate-700" for="productId">Product</label>
+          <select class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2" id="productId" name="productId" required>
+            <option value="">Choose a product</option>
+            {{#each products}}
+              <option value="{{id}}">{{name}} — {{stock}} {{unit}} on hand</option>
+            {{/each}}
+          </select>
+        </div>
+        <div>
+          <label class="block text-sm font-medium text-slate-700" for="supplierId">Supplier (optional)</label>
+          <select class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2" id="supplierId" name="supplierId">
+            <option value="">No supplier</option>
+            {{#each suppliers}}
+              <option value="{{id}}">{{name}}</option>
+            {{/each}}
+          </select>
+        </div>
+      </div>
+
+      <div class="mt-4 grid gap-4 sm:grid-cols-3">
+        <div>
+          <label class="block text-sm font-medium text-slate-700" for="quantity">Quantity received</label>
+          <input class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2" id="quantity" name="quantity" type="number" min="1" step="1" required>
+        </div>
+        <div>
+          <label class="block text-sm font-medium text-slate-700" for="unitCost">Unit cost (₱, optional)</label>
+          <input class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2" id="unitCost" name="unitCost" type="number" min="0" step="0.01" placeholder="Leave blank to keep current cost">
+        </div>
+        <div>
+          <label class="block text-sm font-medium text-slate-700" for="invoiceNumber">Invoice number (optional)</label>
+          <input class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2" id="invoiceNumber" name="invoiceNumber" type="text" maxlength="100">
+        </div>
+      </div>
+
+      <button type="submit" class="mt-6 w-full rounded-lg bg-emerald-600 px-4 py-2.5 font-semibold text-white hover:bg-emerald-700 sm:w-auto">Record receipt</button>
+      <p class="mt-3 text-xs text-slate-500">A positive stock movement and an audit entry are created automatically.</p>
+    </form>
+
+    <aside class="rounded-xl border border-slate-200 bg-white p-6 shadow-sm">
+      <h2 class="text-lg font-semibold">Recent receipts</h2>
+      <ul class="mt-4 space-y-3 text-sm">
+        {{#each movements}}
+          <li class="rounded-lg border border-slate-100 bg-slate-50 px-3 py-2">
+            <p class="font-medium">{{#if product}}{{product.name}}{{else}}Product #{{product_id}}{{/if}}</p>
+            <p class="text-xs text-slate-500">+{{quantity}} &middot; {{#if unit_cost}}{{currency unit_cost}} each{{else}}no cost recorded{{/if}}</p>
+            {{#if note}}<p class="mt-1 text-xs text-slate-500">{{note}}</p>{{/if}}
+          </li>
+        {{else}}
+          <li class="text-sm text-slate-500">No receipts recorded yet.</li>
+        {{/each}}
+      </ul>
+    </aside>
+  </div>
+</main>
+{{> footer}}

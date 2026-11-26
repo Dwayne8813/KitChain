@@ -1,0 +1,21 @@
+{{#if (eq status "pending")}}
+  <span class="inline-flex rounded-full border border-amber-200 bg-amber-50 px-2.5 py-0.5 text-xs font-medium text-amber-800">Pending</span>
+{{else}}
+  {{#if (eq status "confirmed")}}
+    <span class="inline-flex rounded-full border border-sky-200 bg-sky-50 px-2.5 py-0.5 text-xs font-medium text-sky-800">Confirmed</span>
+  {{else}}
+    {{#if (eq status "seated")}}
+      <span class="inline-flex rounded-full border border-emerald-200 bg-emerald-50 px-2.5 py-0.5 text-xs font-medium text-emerald-800">Seated</span>
+    {{else}}
+      {{#if (eq status "completed")}}
+        <span class="inline-flex rounded-full border border-slate-200 bg-slate-100 px-2.5 py-0.5 text-xs font-medium text-slate-700">Completed</span>
+      {{else}}
+        {{#if (eq status "cancelled")}}
+          <span class="inline-flex rounded-full border border-rose-200 bg-rose-50 px-2.5 py-0.5 text-xs font-medium text-rose-800">Cancelled</span>
+        {{else}}
+          <span class="inline-flex rounded-full border border-orange-200 bg-orange-50 px-2.5 py-0.5 text-xs font-medium text-orange-800">No show</span>
+        {{/if}}
+      {{/if}}
+    {{/if}}
+  {{/if}}
+{{/if}}

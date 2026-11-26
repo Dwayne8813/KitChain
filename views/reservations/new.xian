@@ -1,0 +1,66 @@
+{{> head}}
+{{> header}}
+<main class="mx-auto max-w-3xl px-4 py-10">
+  <div class="mb-6">
+    <h1 class="text-2xl font-bold tracking-tight text-slate-900">Book a table</h1>
+    <p class="mt-2 text-sm text-slate-600">Reservations run daily from 10:00 to 22:00. Each table is held for 90 minutes, with the last seating at 20:30.</p>
+  </div>
+
+  {{> flash}}
+
+  <section class="rounded-xl border border-slate-200 bg-white p-6 shadow-sm">
+    <form method="post" action="/reservations" class="grid gap-5 sm:grid-cols-2">
+      <input type="hidden" name="_csrf" value="{{csrfToken}}">
+
+      <label class="block sm:col-span-2">
+        <span class="text-sm font-medium text-slate-700">Full name</span>
+        <input name="name" type="text" required maxlength="150" value="{{form.name}}" class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:border-emerald-500 focus:outline-none" placeholder="Juan Dela Cruz">
+      </label>
+
+      <label class="block">
+        <span class="text-sm font-medium text-slate-700">Phone number</span>
+        <input name="phone" type="tel" required minlength="7" maxlength="30" value="{{form.phone}}" class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:border-emerald-500 focus:outline-none" placeholder="09XX XXX XXXX">
+      </label>
+
+      <label class="block">
+        <span class="text-sm font-medium text-slate-700">Email <span class="font-normal text-slate-400">(optional)</span></span>
+        <input name="email" type="email" maxlength="255" value="{{form.email}}" class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:border-emerald-500 focus:outline-none" placeholder="you@example.com">
+      </label>
+
+      <label class="block">
+        <span class="text-sm font-medium text-slate-700">Date</span>
+        <input name="date" type="date" required min="{{minDate}}" value="{{form.date}}" class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:border-emerald-500 focus:outline-none">
+      </label>
+
+      <label class="block">
+        <span class="text-sm font-medium text-slate-700">Time</span>
+        <select name="time" required class="mt-1 w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm focus:border-emerald-500 focus:outline-none">
+          <option value="">Choose a time</option>
+          {{#each slots}}
+            <option value="{{this.value}}" {{#if (eq ../form.time this.value)}}selected{{/if}}>{{this.label}}</option>
+          {{/each}}
+        </select>
+      </label>
+
+      <label class="block">
+        <span class="text-sm font-medium text-slate-700">Party size</span>
+        <select name="party_size" required class="mt-1 w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm focus:border-emerald-500 focus:outline-none">
+          {{#each partySizes}}
+            <option value="{{this}}" {{#if (eq ../form.party_size this)}}selected{{/if}}>{{this}} {{#if (eq this 1)}}guest{{else}}guests{{/if}}</option>
+          {{/each}}
+        </select>
+      </label>
+
+      <label class="block sm:col-span-2">
+        <span class="text-sm font-medium text-slate-700">Notes <span class="font-normal text-slate-400">(optional)</span></span>
+        <textarea name="notes" rows="3" maxlength="1000" class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:border-emerald-500 focus:outline-none" placeholder="High chair, allergy, celebration...">{{form.notes}}</textarea>
+      </label>
+
+      <div class="flex flex-wrap items-center gap-4 sm:col-span-2">
+        <button type="submit" class="rounded-lg bg-emerald-600 px-5 py-2.5 text-sm font-semibold text-white hover:bg-emerald-700">Reserve table</button>
+        <a href="/reservations/check" class="text-sm text-emerald-700 hover:underline">Already booked? Check your reservation</a>
+      </div>
+    </form>
+  </section>
+</main>
+{{> footer}}

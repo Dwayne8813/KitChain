@@ -1,0 +1,51 @@
+{{> head}}
+{{> header}}
+<main class="mx-auto max-w-7xl px-4 py-12">
+  <section class="card app-hero relative overflow-hidden p-8 sm:p-12">
+    <div class="relative max-w-3xl">
+      <p class="text-xs font-bold uppercase tracking-[0.22em] text-emerald-600">One restaurant, one system</p>
+      <h1 class="page-title mt-3 text-4xl sm:text-5xl">Welcome to KitChain</h1>
+      <p class="mt-4 max-w-2xl text-base leading-relaxed text-slate-600">
+        Counter sales, online orders, table reservations, staff payroll, and kitchen inventory — connected in one place.
+      </p>
+      <div class="mt-8 flex flex-wrap gap-3">
+        <a href="/menu" class="btn-primary">Browse the menu <span aria-hidden="true">→</span></a>
+        <a href="/reservations/new" class="btn-secondary">Book a table</a>
+      </div>
+    </div>
+  </section>
+
+  <section class="mt-10 grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
+    <div class="card card-hover p-6">
+      <div class="grid h-11 w-11 place-items-center rounded-xl bg-emerald-50 text-xl">🧾</div>
+      <h2 class="mt-4 font-semibold">Point of Sale</h2>
+      <p class="mt-1 text-sm text-slate-500">Fast counter checkout, receipts, voids, and sales reports.</p>
+    </div>
+    <div class="card card-hover p-6">
+      <div class="grid h-11 w-11 place-items-center rounded-xl bg-teal-50 text-xl">🍽️</div>
+      <h2 class="mt-4 font-semibold">Reservations</h2>
+      <p class="mt-1 text-sm text-slate-500">Table booking, occupancy, and status workflow.</p>
+    </div>
+    <div class="card card-hover p-6">
+      <div class="grid h-11 w-11 place-items-center rounded-xl bg-amber-50 text-xl">🛒</div>
+      <h2 class="mt-4 font-semibold">Online ordering</h2>
+      <p class="mt-1 text-sm text-slate-500">Storefront, cart, GCash receipts, and order queue.</p>
+    </div>
+    <div class="card card-hover p-6">
+      <div class="grid h-11 w-11 place-items-center rounded-xl bg-sky-50 text-xl">👥</div>
+      <h2 class="mt-4 font-semibold">Staff &amp; payroll</h2>
+      <p class="mt-1 text-sm text-slate-500">Employees, attendance, deductions, and payroll.</p>
+    </div>
+    <div class="card card-hover p-6">
+      <div class="grid h-11 w-11 place-items-center rounded-xl bg-rose-50 text-xl">📦</div>
+      <h2 class="mt-4 font-semibold">Inventory</h2>
+      <p class="mt-1 text-sm text-slate-500">Stock levels, expiry, waste, and movement history.</p>
+    </div>
+    <div class="card card-hover p-6">
+      <div class="grid h-11 w-11 place-items-center rounded-xl bg-violet-50 text-xl">🔒</div>
+      <h2 class="mt-4 font-semibold">Audit &amp; access</h2>
+      <p class="mt-1 text-sm text-slate-500">Role-based access, CSRF protection, and activity logs.</p>
+    </div>
+  </section>
+</main>
+{{> footer}}

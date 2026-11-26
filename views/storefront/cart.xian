@@ -1,0 +1,62 @@
+{{> head}}
+{{> header}}
+<main class="mx-auto max-w-5xl px-4 py-10">
+  {{> flash}}
+  <div class="flex items-center justify-between">
+    <h1 class="text-2xl font-bold text-slate-900">Your cart</h1>
+    <a href="/menu" class="text-sm text-emerald-700 hover:underline">Continue shopping</a>
+  </div>
+
+  {{#if lines.length}}
+    <div class="mt-6 overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm">
+      <table class="w-full text-left text-sm">
+        <thead class="bg-slate-50 text-xs uppercase tracking-wide text-slate-500">
+          <tr>
+            <th class="px-4 py-3">Item</th>
+            <th class="px-4 py-3">Price</th>
+            <th class="px-4 py-3">Quantity</th>
+            <th class="px-4 py-3 text-right">Subtotal</th>
+            <th class="px-4 py-3"></th>
+          </tr>
+        </thead>
+        <tbody class="divide-y divide-slate-100">
+          {{#each lines}}
+            <tr>
+              <td class="px-4 py-4">
+                <p class="font-medium text-slate-900">{{product.name}}</p>
+                {{#if product.category.name}}<p class="text-xs text-slate-500">{{product.category.name}}</p>{{/if}}
+              </td>
+              <td class="px-4 py-4">{{currency product.price}}</td>
+              <td class="px-4 py-4">
+                <form method="post" action="/cart/update" class="flex items-center gap-2">
+                  <input type="hidden" name="_csrf" value="{{@root.csrfToken}}">
+                  <input type="hidden" name="productId" value="{{productId}}">
+                  <input class="w-20 rounded-lg border border-slate-300 px-2 py-1" type="number" name="quantity" min="1" max="99" value="{{quantity}}" required>
+                  <button class="rounded-lg border border-slate-300 px-3 py-1 text-xs hover:bg-slate-50" type="submit">Update</button>
+                </form>
+              </td>
+              <td class="px-4 py-4 text-right font-medium">{{currency lineTotal}}</td>
+              <td class="px-4 py-4 text-right">
+                <form method="post" action="/cart/remove">
+                  <input type="hidden" name="_csrf" value="{{@root.csrfToken}}">
+                  <input type="hidden" name="productId" value="{{productId}}">
+                  <button class="text-xs text-rose-600 hover:underline" type="submit">Remove</button>
+                </form>
+              </td>
+            </tr>
+          {{/each}}
+        </tbody>
+      </table>
+    </div>
+    <div class="mt-6 flex flex-col items-end gap-3">
+      <p class="text-lg font-semibold">Subtotal: <span class="text-emerald-700">{{currency subtotal}}</span></p>
+      <a href="/checkout" class="rounded-lg bg-emerald-600 px-6 py-3 text-white hover:bg-emerald-700">Proceed to checkout</a>
+    </div>
+  {{else}}
+    <div class="mt-6 rounded-xl border border-slate-200 bg-white px-6 py-12 text-center">
+      <p class="text-slate-600">Your cart is empty.</p>
+      <a href="/menu" class="mt-4 inline-block rounded-lg bg-emerald-600 px-5 py-2.5 text-white hover:bg-emerald-700">Browse the menu</a>
+    </div>
+  {{/if}}
+</main>
+{{> footer}}

@@ -1,0 +1,88 @@
+{{> head}}
+{{> header}}
+<main class="mx-auto max-w-5xl px-4 py-10">
+  <h1 class="text-2xl font-bold">Storefront settings</h1>
+  <p class="mt-1 text-sm text-slate-500">Control the public menu hero, featured items, and GCash payment details.</p>
+  {{> flash}}
+
+  <form method="post" action="/admin/settings?_csrf={{csrfToken}}" enctype="multipart/form-data" class="mt-6 space-y-6 rounded-xl bg-white p-6 shadow-sm">
+    <input type="hidden" name="_csrf" value="{{csrfToken}}">
+
+    <section>
+      <h2 class="text-lg font-semibold">Hero section</h2>
+      <div class="mt-4 grid gap-4 sm:grid-cols-2">
+        <div>
+          <label class="block text-sm font-medium" for="hero_headline">Headline</label>
+          <input class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2" id="hero_headline" name="hero_headline" maxlength="180" value="{{storeSettings.hero_headline}}" required>
+        </div>
+        <div>
+          <label class="block text-sm font-medium" for="hero_cta_label">Button label</label>
+          <input class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2" id="hero_cta_label" name="hero_cta_label" maxlength="60" value="{{storeSettings.hero_cta_label}}" required>
+        </div>
+        <div class="sm:col-span-2">
+          <label class="block text-sm font-medium" for="hero_subtitle">Subtitle</label>
+          <textarea class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2" id="hero_subtitle" name="hero_subtitle" rows="2" maxlength="500" required>{{storeSettings.hero_subtitle}}</textarea>
+        </div>
+        <div class="sm:col-span-2">
+          <label class="block text-sm font-medium" for="hero_image_url">Hero image URL</label>
+          <input class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2" id="hero_image_url" name="hero_image_url" maxlength="2048" value="{{storeSettings.hero_image_url}}" required>
+        </div>
+      </div>
+    </section>
+
+    <section>
+      <h2 class="text-lg font-semibold">Menu curation</h2>
+      <div class="mt-4 grid gap-4 md:grid-cols-3">
+        <div>
+          <label class="block text-sm font-medium" for="featured_product_ids">Featured products</label>
+          <select class="mt-1 h-40 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm" id="featured_product_ids" name="featured_product_ids" multiple>
+            {{#each products as |product|}}
+              <option value="{{product.id}}" {{#if (includes ../storeSettings.featured_product_ids product.id)}}selected{{/if}}>{{product.name}}</option>
+            {{/each}}
+          </select>
+        </div>
+        <div>
+          <label class="block text-sm font-medium" for="hidden_product_ids">Hidden products</label>
+          <select class="mt-1 h-40 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm" id="hidden_product_ids" name="hidden_product_ids" multiple>
+            {{#each products as |product|}}
+              <option value="{{product.id}}" {{#if (includes ../storeSettings.hidden_product_ids product.id)}}selected{{/if}}>{{product.name}}</option>
+            {{/each}}
+          </select>
+        </div>
+        <div>
+          <label class="block text-sm font-medium" for="featured_category_ids">Featured categories</label>
+          <select class="mt-1 h-40 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm" id="featured_category_ids" name="featured_category_ids" multiple>
+            {{#each categories as |category|}}
+              <option value="{{category.id}}" {{#if (includes ../storeSettings.featured_category_ids category.id)}}selected{{/if}}>{{category.name}}</option>
+            {{/each}}
+          </select>
+        </div>
+      </div>
+      <p class="mt-2 text-xs text-slate-500">Hold Ctrl/Cmd to select more than one. Hidden products never appear on the public menu.</p>
+    </section>
+
+    <section>
+      <h2 class="text-lg font-semibold">GCash</h2>
+      <div class="mt-4 grid gap-4 sm:grid-cols-2">
+        <div>
+          <label class="block text-sm font-medium" for="gcash_account_name">Account name</label>
+          <input class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2" id="gcash_account_name" name="gcash_account_name" maxlength="150" value="{{storeSettings.gcash_account_name}}" required>
+        </div>
+        <div>
+          <label class="block text-sm font-medium" for="gcash_number">Account number</label>
+          <input class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2" id="gcash_number" name="gcash_number" maxlength="30" value="{{storeSettings.gcash_number}}">
+        </div>
+        <div class="sm:col-span-2">
+          <label class="block text-sm font-medium" for="gcashQrFile">Replace QR image</label>
+          <input class="mt-1 w-full text-sm" id="gcashQrFile" name="gcashQrFile" type="file" accept="image/jpeg,image/png,image/webp,image/gif">
+          {{#if storeSettings.gcash_qr_image}}<p class="mt-1 text-xs text-slate-500">Current: {{storeSettings.gcash_qr_image}}</p>{{/if}}
+        </div>
+      </div>
+    </section>
+
+    <div>
+      <button class="rounded-lg bg-emerald-600 px-5 py-2.5 font-semibold text-white hover:bg-emerald-700" type="submit">Save settings</button>
+    </div>
+  </form>
+</main>
+{{> footer}}

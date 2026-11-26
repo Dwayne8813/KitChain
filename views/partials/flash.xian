@@ -1,0 +1,12 @@
+{{#if success_msg}}
+  <div class="flash-success" role="status">
+    <span aria-hidden="true" class="font-bold">✓</span>
+    <span>{{success_msg}}</span>
+  </div>
+{{/if}}
+{{#if error_msg}}
+  <div class="flash-error" role="alert">
+    <span aria-hidden="true" class="font-bold">!</span>
+    <span>{{error_msg}}</span>
+  </div>
+{{/if}}

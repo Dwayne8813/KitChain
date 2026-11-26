@@ -1,0 +1,53 @@
+{{> head}}
+{{> header}}
+<main class="mx-auto max-w-3xl px-4 py-10">
+  <div class="flex flex-wrap items-center justify-between gap-3">
+    <div>
+      <h1 class="text-2xl font-bold tracking-tight text-slate-900">Edit reservation #{{reservation.id}}</h1>
+      <p class="mt-1 text-sm text-slate-600">{{reservation.customer.name}} &middot; {{reservation.customer.phone}} &middot; Table {{reservation.table.table_number}}</p>
+    </div>
+    {{> reservationStatusBadge status=reservation.status}}
+  </div>
+
+  <div class="mt-6">{{> flash}}</div>
+
+  <section class="mt-6 rounded-xl border border-slate-200 bg-white p-6 shadow-sm">
+    <form method="post" action="/reservations/{{reservation.id}}/edit" class="grid gap-5 sm:grid-cols-2">
+      <input type="hidden" name="_csrf" value="{{csrfToken}}">
+
+      <label class="block">
+        <span class="text-sm font-medium text-slate-700">Date</span>
+        <input name="date" type="date" required min="{{minDate}}" value="{{form.date}}" class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:border-emerald-500 focus:outline-none">
+      </label>
+
+      <label class="block">
+        <span class="text-sm font-medium text-slate-700">Time</span>
+        <select name="time" required class="mt-1 w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm focus:border-emerald-500 focus:outline-none">
+          {{#each slots}}
+            <option value="{{this.value}}" {{#if (eq ../form.time this.value)}}selected{{/if}}>{{this.label}}</option>
+          {{/each}}
+        </select>
+      </label>
+
+      <label class="block sm:col-span-2">
+        <span class="text-sm font-medium text-slate-700">Party size</span>
+        <select name="party_size" required class="mt-1 w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm focus:border-emerald-500 focus:outline-none">
+          {{#each partySizes}}
+            <option value="{{this}}" {{#if (eq ../form.party_size this)}}selected{{/if}}>{{this}} {{#if (eq this 1)}}guest{{else}}guests{{/if}}</option>
+          {{/each}}
+        </select>
+      </label>
+
+      <label class="block sm:col-span-2">
+        <span class="text-sm font-medium text-slate-700">Notes</span>
+        <textarea name="notes" rows="4" maxlength="1000" class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:border-emerald-500 focus:outline-none">{{form.notes}}</textarea>
+      </label>
+
+      <div class="flex flex-wrap items-center gap-4 sm:col-span-2">
+        <button type="submit" class="rounded-lg bg-emerald-600 px-5 py-2.5 text-sm font-semibold text-white hover:bg-emerald-700">Save changes</button>
+        <a href="/reservations" class="text-sm text-slate-600 hover:underline">Back to reservations</a>
+      </div>
+    </form>
+  </section>
+</main>
+{{> footer}}

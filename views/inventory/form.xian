@@ -1,0 +1,131 @@
+{{> head}}
+{{> header}}
+{{> flash}}
+<main class="mx-auto max-w-4xl px-4 py-10">
+  <div class="flex flex-wrap items-center justify-between gap-3">
+    <div>
+      <h1 class="page-title">{{#if product}}Edit product{{else}}Add product{{/if}}</h1>
+      <p class="page-subtitle">{{description}}</p>
+    </div>
+    <a class="btn-secondary" href="/inventory">Back to inventory</a>
+  </div>
+
+  <form method="post" action="{{#if product}}/inventory/edit/{{product.id}}{{else}}/inventory/add{{/if}}" data-image-form class="card mt-6 space-y-6 p-6">
+    <input type="hidden" name="_csrf" value="{{csrfToken}}">
+
+    {{#if product}}
+      {{#if product.image_url}}
+        <div>
+          <p class="label">Current image</p>
+          <img class="mt-2 h-32 w-32 rounded-xl border border-slate-200 object-cover" src="{{product.image_url}}" alt="{{product.name}}">
+        </div>
+      {{/if}}
+    {{/if}}
+
+    <div class="grid gap-5 sm:grid-cols-2">
+      <div class="sm:col-span-2">
+        <label class="label" for="name">Product name <span class="text-rose-600">*</span></label>
+        <input class="input mt-1" id="name" name="name" value="{{values.name}}" placeholder="e.g. Chicken Sandwich" required>
+      </div>
+
+      <div>
+        <label class="label" for="category_id">Category</label>
+        <select class="input mt-1" id="category_id" name="category_id">
+          <option value="">Uncategorized</option>
+          {{#each categories}}
+            <option value="{{id}}" {{#if (eq ../values.category_id id)}}selected{{/if}}>{{name}}</option>
+          {{/each}}
+        </select>
+      </div>
+
+      <div>
+        <label class="label" for="sku">SKU</label>
+        <input class="input mt-1" id="sku" name="sku" value="{{values.sku}}" placeholder="Generated automatically">
+        <p class="mt-1 text-xs text-slate-500">A product code used to identify this item. Leave blank and KitChain will create one.</p>
+      </div>
+
+      <div>
+        <label class="label" for="price">Price <span class="text-rose-600">*</span></label>
+        <input class="input mt-1" id="price" name="price" type="number" min="0" step="0.01" value="{{values.price}}" required>
+        <p class="mt-1 text-xs text-slate-500">Selling price per unit.</p>
+      </div>
+
+      <div>
+        <label class="label" for="amount">Amount</label>
+        <input class="input mt-1" id="amount" name="amount" type="number" min="0" step="1" value="{{values.amount}}" placeholder="0">
+        <p class="mt-1 text-xs text-slate-500">Whole numbers only. Orders reduce this amount automatically.</p>
+      </div>
+
+      <div>
+        <label class="label" for="expiry_date">Expiration date</label>
+        <input class="input mt-1" id="expiry_date" name="expiry_date" type="date" value="{{values.expiry_date}}">
+        <p class="mt-1 text-xs text-slate-500">Optional, for perishable items.</p>
+      </div>
+
+      <div class="flex items-end">
+        <label class="inline-flex items-center gap-2 text-sm">
+          <input type="checkbox" name="availability" value="on" {{#if values.availability}}checked{{/if}} class="h-4 w-4 rounded border-slate-300 text-emerald-600">
+          Available for sale
+        </label>
+      </div>
+    </div>
+
+    <div>
+      <label class="label" for="description">Description</label>
+      <textarea class="input mt-1" id="description" name="description" rows="3" placeholder="Optional details about this product">{{values.description}}</textarea>
+    </div>
+
+    <div>
+      <label class="label" for="image">Product image</label>
+      <input class="mt-1 block w-full text-sm text-slate-600 file:mr-3 file:rounded-xl file:border-0 file:bg-emerald-600 file:px-3 file:py-2 file:text-white hover:file:bg-emerald-700" id="image" name="image" type="file" accept="image/jpeg,image/png,image/webp,image/gif">
+      <p class="mt-1 text-xs text-slate-500">JPG, PNG, WEBP or GIF, up to 5 MB. Leave empty to keep the current image.</p>
+    </div>
+
+    <div class="flex flex-wrap items-center gap-3 border-t border-slate-200 pt-5">
+      <button type="submit" class="btn-primary">{{#if product}}Save changes{{else}}Add product{{/if}}</button>
+      <a class="btn-secondary" href="/inventory">Cancel</a>
+    </div>
+  </form>
+
+  <script>
+    // The shared CSRF middleware runs before multer, so multipart text fields are
+    // not parsed in time. When a file is chosen, submit through fetch with the
+    // token as a header; without a file, the normal urlencoded form works.
+    document.querySelectorAll("form[data-image-form]").forEach(function (form) {
+      form.addEventListener("submit", function (event) {
+        var fileInput = form.querySelector('input[type="file"][name="image"]');
+        var submitButton = form.querySelector('button[type="submit"]');
+        if (!fileInput || !fileInput.files || fileInput.files.length === 0) return;
+
+        event.preventDefault();
+        if (submitButton) submitButton.disabled = true;
+        var tokenInput = form.querySelector('input[name="_csrf"]');
+        var headers = tokenInput ? { "x-csrf-token": tokenInput.value } : {};
+
+        fetch(form.action, {
+          method: "POST",
+          body: new FormData(form),
+          headers: headers,
+          credentials: "same-origin"
+        }).then(async function (response) {
+          if (response.status === 400) {
+            var message = await response.text();
+            window.alert(message || "The image could not be uploaded.");
+            if (submitButton) submitButton.disabled = false;
+            return;
+          }
+          if (response.status >= 500) {
+            window.alert("Something went wrong. Please try again.");
+            if (submitButton) submitButton.disabled = false;
+            return;
+          }
+          window.location.assign(response.url);
+        }).catch(function () {
+          window.alert("The request could not be completed. Please try again.");
+          if (submitButton) submitButton.disabled = false;
+        });
+      });
+    });
+  </script>
+</main>
+{{> footer}}

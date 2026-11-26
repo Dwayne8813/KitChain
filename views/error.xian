@@ -1,0 +1,8 @@
+{{> head}}
+{{> header}}
+<main class="mx-auto max-w-2xl px-4 py-16 text-center">
+  <p class="text-5xl font-bold text-slate-300">{{status}}</p>
+  <h1 class="mt-4 text-2xl font-bold">{{message}}</h1>
+  <a class="mt-6 inline-block rounded-lg bg-emerald-600 px-5 py-2 text-white hover:bg-emerald-700" href="/">Return home</a>
+</main>
+{{> footer}}

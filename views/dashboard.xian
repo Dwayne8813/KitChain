@@ -1,0 +1,98 @@
+{{> head}}
+{{> header}}
+<main class="mx-auto max-w-7xl px-4 py-10">
+  <section class="card app-hero relative overflow-hidden p-8">
+    <div class="relative">
+      <p class="text-xs font-bold uppercase tracking-[0.22em] text-emerald-600">Control center</p>
+      <h1 class="page-title mt-2">Welcome back, {{currentUser.full_name}}</h1>
+      <p class="page-subtitle">One place for sales, reservations, orders, payroll, and stock.</p>
+      <span class="badge mt-4 bg-white text-slate-600 ring-1 ring-slate-200">{{currentUser.role}}</span>
+    </div>
+  </section>
+
+  <div class="mt-8 grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
+    <a class="card card-hover group p-6" href="/pos">
+      <div class="flex items-start justify-between">
+        <span class="grid h-11 w-11 place-items-center rounded-xl bg-emerald-50 text-xl">🧾</span>
+        <span class="text-slate-300 transition group-hover:translate-x-1 group-hover:text-emerald-600">→</span>
+      </div>
+      <h2 class="mt-4 font-semibold">Point of Sale</h2>
+      <p class="mt-1 text-sm text-slate-500">Counter checkout and sales reports.</p>
+    </a>
+
+    <a class="card card-hover group p-6" href="/reservations">
+      <div class="flex items-start justify-between">
+        <span class="grid h-11 w-11 place-items-center rounded-xl bg-teal-50 text-xl">🍽️</span>
+        <span class="text-slate-300 transition group-hover:translate-x-1 group-hover:text-emerald-600">→</span>
+      </div>
+      <h2 class="mt-4 font-semibold">Reservations</h2>
+      <p class="mt-1 text-sm text-slate-500">Tables, bookings, and occupancy.</p>
+    </a>
+
+    <a class="card card-hover group p-6" href="/menu">
+      <div class="flex items-start justify-between">
+        <span class="grid h-11 w-11 place-items-center rounded-xl bg-amber-50 text-xl">🛒</span>
+        <span class="text-slate-300 transition group-hover:translate-x-1 group-hover:text-emerald-600">→</span>
+      </div>
+      <h2 class="mt-4 font-semibold">Online Menu</h2>
+      <p class="mt-1 text-sm text-slate-500">Storefront and customer orders.</p>
+    </a>
+
+    <a class="card card-hover group p-6" href="/hr/employees">
+      <div class="flex items-start justify-between">
+        <span class="grid h-11 w-11 place-items-center rounded-xl bg-sky-50 text-xl">👥</span>
+        <span class="text-slate-300 transition group-hover:translate-x-1 group-hover:text-emerald-600">→</span>
+      </div>
+      <h2 class="mt-4 font-semibold">Staff &amp; Payroll</h2>
+      <p class="mt-1 text-sm text-slate-500">Employees, attendance, and payroll.</p>
+    </a>
+
+    <a class="card card-hover group p-6" href="/inventory">
+      <div class="flex items-start justify-between">
+        <span class="grid h-11 w-11 place-items-center rounded-xl bg-rose-50 text-xl">📦</span>
+        <span class="text-slate-300 transition group-hover:translate-x-1 group-hover:text-emerald-600">→</span>
+      </div>
+      <h2 class="mt-4 font-semibold">Inventory</h2>
+      <p class="mt-1 text-sm text-slate-500">Stock, expiry, and waste logs.</p>
+    </a>
+
+    <a class="card card-hover group p-6" href="/audit">
+      <div class="flex items-start justify-between">
+        <span class="grid h-11 w-11 place-items-center rounded-xl bg-violet-50 text-xl">🔒</span>
+        <span class="text-slate-300 transition group-hover:translate-x-1 group-hover:text-emerald-600">→</span>
+      </div>
+      <h2 class="mt-4 font-semibold">Audit Log</h2>
+      <p class="mt-1 text-sm text-slate-500">Security and activity history.</p>
+    </a>
+
+    <a class="card card-hover group p-6" href="/notifications">
+      <div class="flex items-start justify-between">
+        <span class="grid h-11 w-11 place-items-center rounded-xl bg-indigo-50 text-xl">🔔</span>
+        <span class="text-slate-300 transition group-hover:translate-x-1 group-hover:text-emerald-600">→</span>
+      </div>
+      <h2 class="mt-4 font-semibold">Notifications</h2>
+      <p class="mt-1 text-sm text-slate-500">Order and system updates.</p>
+    </a>
+
+    {{#if isAdmin}}
+      <a class="card card-hover group p-6" href="/admin/users">
+        <div class="flex items-start justify-between">
+          <span class="grid h-11 w-11 place-items-center rounded-xl bg-slate-100 text-xl">⚙️</span>
+          <span class="text-slate-300 transition group-hover:translate-x-1 group-hover:text-emerald-600">→</span>
+        </div>
+        <h2 class="mt-4 font-semibold">Users</h2>
+        <p class="mt-1 text-sm text-slate-500">Accounts, roles, and status.</p>
+      </a>
+
+      <a class="card card-hover group p-6" href="/admin/settings">
+        <div class="flex items-start justify-between">
+          <span class="grid h-11 w-11 place-items-center rounded-xl bg-slate-100 text-xl">🎨</span>
+          <span class="text-slate-300 transition group-hover:translate-x-1 group-hover:text-emerald-600">→</span>
+        </div>
+        <h2 class="mt-4 font-semibold">Storefront settings</h2>
+        <p class="mt-1 text-sm text-slate-500">Hero, featured items, and GCash details.</p>
+      </a>
+    {{/if}}
+  </div>
+</main>
+{{> footer}}

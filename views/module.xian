@@ -1,0 +1,10 @@
+{{> head}}
+{{> header}}
+<main class="mx-auto max-w-5xl px-4 py-12">
+  <h1 class="text-2xl font-bold">{{title}}</h1>
+  <p class="mt-3 text-slate-600">{{description}}</p>
+  <p class="mt-6 rounded-lg border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-800">
+    This module is next in the build queue. Authentication, navigation, and the shared layout are already live.
+  </p>
+</main>
+{{> footer}}

@@ -1,0 +1,71 @@
+{{> head}}
+{{> header}}
+<main class="mx-auto max-w-7xl px-4 py-10">
+  <div class="flex flex-wrap items-center justify-between gap-4">
+    <div>
+      <h1 class="text-2xl font-bold">Attendance</h1>
+      <p class="mt-2 text-sm text-slate-600">Daily attendance records used for payroll calculation.</p>
+    </div>
+    <a href="/hr/attendance/add" class="rounded-lg bg-emerald-600 px-4 py-2 text-sm font-semibold text-white hover:bg-emerald-700">Record attendance</a>
+  </div>
+
+  {{> flash}}
+
+  <nav class="mt-6 flex flex-wrap gap-2 text-sm">
+    {{#each links}}
+      <a href="{{href}}" class="rounded-full border px-3 py-1 {{#if active}}border-emerald-600 bg-emerald-50 font-semibold text-emerald-700{{else}}border-slate-300 bg-white text-slate-600 hover:bg-slate-50{{/if}}">{{label}}</a>
+    {{/each}}
+  </nav>
+
+  <form method="get" action="/hr/attendance" class="mt-6 flex flex-wrap items-end gap-3 rounded-xl border border-slate-200 bg-white p-4 text-sm shadow-sm">
+    <label class="block">Date
+      <input type="date" name="date" value="{{filterDate}}" class="mt-1 rounded-lg border border-slate-300 px-3 py-2">
+    </label>
+    <label class="block">Employee
+      <select name="employee_id" class="mt-1 rounded-lg border border-slate-300 px-3 py-2">
+        <option value="">All employees</option>
+        {{#each employees}}
+          <option value="{{id}}" {{#if (eq id ../filterEmployeeId)}}selected{{/if}}>{{first_name}} {{last_name}} ({{employee_code}})</option>
+        {{/each}}
+      </select>
+    </label>
+    <button type="submit" class="rounded-lg bg-slate-800 px-4 py-2 font-medium text-white hover:bg-slate-900">Filter</button>
+    <a href="/hr/attendance" class="rounded-lg border border-slate-300 px-4 py-2 font-medium text-slate-600 hover:bg-slate-50">Clear</a>
+  </form>
+
+  <div class="mt-6 overflow-x-auto rounded-xl border border-slate-200 bg-white shadow-sm">
+    <table class="min-w-full divide-y divide-slate-200 text-sm">
+      <thead class="bg-slate-50 text-left text-xs uppercase tracking-wide text-slate-500">
+        <tr>
+          <th class="px-4 py-3">Date</th>
+          <th class="px-4 py-3">Employee</th>
+          <th class="px-4 py-3">Time in</th>
+          <th class="px-4 py-3">Time out</th>
+          <th class="px-4 py-3">Status</th>
+          <th class="px-4 py-3">Remarks</th>
+        </tr>
+      </thead>
+      <tbody class="divide-y divide-slate-100">
+        {{#each records}}
+          <tr>
+            <td class="px-4 py-3 whitespace-nowrap">{{attendance_date}}</td>
+            <td class="px-4 py-3">{{#if employee}}{{employee.first_name}} {{employee.last_name}}{{else}}Employee #{{employee_id}}{{/if}}</td>
+            <td class="px-4 py-3">{{time_in}}</td>
+            <td class="px-4 py-3">{{time_out}}</td>
+            <td class="px-4 py-3">
+              {{#if (eq status "present")}}<span class="rounded-full bg-emerald-100 px-2 py-1 text-xs font-semibold text-emerald-700">Present</span>
+              {{else if (eq status "late")}}<span class="rounded-full bg-amber-100 px-2 py-1 text-xs font-semibold text-amber-700">Late</span>
+              {{else if (eq status "half_day")}}<span class="rounded-full bg-sky-100 px-2 py-1 text-xs font-semibold text-sky-700">Half day</span>
+              {{else if (eq status "excuse_letter")}}<span class="rounded-full bg-violet-100 px-2 py-1 text-xs font-semibold text-violet-700">Excuse letter</span>
+              {{else}}<span class="rounded-full bg-rose-100 px-2 py-1 text-xs font-semibold text-rose-700">Absent</span>{{/if}}
+            </td>
+            <td class="px-4 py-3 text-slate-500">{{remarks}}</td>
+          </tr>
+        {{else}}
+          <tr><td colspan="6" class="px-4 py-8 text-center text-slate-500">No attendance records found.</td></tr>
+        {{/each}}
+      </tbody>
+    </table>
+  </div>
+</main>
+{{> footer}}

@@ -1,0 +1,20 @@
+{{> head}}
+{{> header}}
+<main class="mx-auto max-w-md px-4 py-12">
+  <h1 class="mb-6 text-2xl font-bold">Log in</h1>
+  {{> flash}}
+  <form method="post" action="/login" class="space-y-4 rounded-xl bg-white p-6 shadow-sm">
+    <input type="hidden" name="_csrf" value="{{csrfToken}}">
+    <div>
+      <label class="block text-sm font-medium" for="email">Email</label>
+      <input class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2" id="email" name="email" type="email" required autofocus>
+    </div>
+    <div>
+      <label class="block text-sm font-medium" for="password">Password</label>
+      <input class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2" id="password" name="password" type="password" required>
+    </div>
+    <button class="w-full rounded-lg bg-emerald-600 px-4 py-2 text-white hover:bg-emerald-700" type="submit">Log in</button>
+    <p class="text-sm text-slate-600"><a class="text-emerald-700 hover:underline" href="/forgot-password">Forgot password?</a></p>
+  </form>
+</main>
+{{> footer}}

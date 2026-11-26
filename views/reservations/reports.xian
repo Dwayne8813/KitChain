@@ -1,0 +1,92 @@
+{{> head}}
+{{> header}}
+<main class="mx-auto max-w-7xl px-4 py-10">
+  <div class="flex flex-wrap items-center justify-between gap-3">
+    <div>
+      <h1 class="text-2xl font-bold tracking-tight text-slate-900">Reservation reports</h1>
+      <p class="mt-1 text-sm text-slate-600">Demand, attendance, and table-level activity.</p>
+    </div>
+    <a href="/reservations" class="rounded-lg border border-slate-300 px-4 py-2 text-sm hover:bg-slate-50">Back to reservations</a>
+  </div>
+
+  <div class="mt-6">{{> flash}}</div>
+
+  <section class="mt-6 rounded-xl border border-slate-200 bg-white p-5 shadow-sm">
+    <form method="get" action="/reservations/reports" class="grid gap-4 sm:grid-cols-3 sm:items-end">
+      <label class="block">
+        <span class="text-sm font-medium text-slate-700">From</span>
+        <input name="from" type="date" value="{{filters.from}}" class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm">
+      </label>
+      <label class="block">
+        <span class="text-sm font-medium text-slate-700">To</span>
+        <input name="to" type="date" value="{{filters.to}}" class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm">
+      </label>
+      <div class="flex gap-3">
+        <button type="submit" class="rounded-lg bg-slate-800 px-4 py-2 text-sm font-semibold text-white hover:bg-slate-900">Generate</button>
+        <a href="/reservations/reports" class="rounded-lg border border-slate-300 px-4 py-2 text-sm hover:bg-slate-50">All time</a>
+      </div>
+    </form>
+  </section>
+
+  <section class="mt-6 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+    <div class="rounded-xl border border-slate-200 bg-white p-5 shadow-sm"><p class="text-xs uppercase tracking-wide text-slate-500">Reservations</p><p class="mt-1 text-2xl font-bold">{{reports.summary.total}}</p></div>
+    <div class="rounded-xl border border-slate-200 bg-white p-5 shadow-sm"><p class="text-xs uppercase tracking-wide text-slate-500">Guests</p><p class="mt-1 text-2xl font-bold">{{reports.summary.total_guests}}</p></div>
+    <div class="rounded-xl border border-slate-200 bg-white p-5 shadow-sm"><p class="text-xs uppercase tracking-wide text-slate-500">Avg. party size</p><p class="mt-1 text-2xl font-bold">{{reports.summary.average_party_size}}</p></div>
+    <div class="rounded-xl border border-slate-200 bg-white p-5 shadow-sm"><p class="text-xs uppercase tracking-wide text-slate-500">Completion rate</p><p class="mt-1 text-2xl font-bold">{{reports.summary.completion_rate}}%</p></div>
+  </section>
+
+  <section class="mt-6 grid gap-6 lg:grid-cols-2">
+    <div class="rounded-xl border border-slate-200 bg-white p-5 shadow-sm">
+      <h2 class="text-lg font-semibold text-slate-900">Status breakdown</h2>
+      <ul class="mt-4 divide-y divide-slate-100">
+        {{#each reports.byStatus}}
+          <li class="flex items-center justify-between py-2.5 text-sm">
+            <span>{{> reservationStatusBadge status=this.status}}</span>
+            <span class="font-semibold text-slate-800">{{this.count}}</span>
+          </li>
+        {{/each}}
+      </ul>
+      <p class="mt-4 text-xs text-slate-500">No-show rate: {{reports.summary.no_show_rate}}% &middot; Cancellation rate: {{reports.summary.cancellation_rate}}%</p>
+    </div>
+
+    <div class="overflow-x-auto rounded-xl border border-slate-200 bg-white p-5 shadow-sm">
+      <h2 class="text-lg font-semibold text-slate-900">Per table</h2>
+      <table class="mt-4 w-full text-left text-sm">
+        <thead class="text-xs uppercase tracking-wide text-slate-500"><tr><th class="py-2">Table</th><th class="py-2">Bookings</th><th class="py-2">Guests</th><th class="py-2">No-shows</th></tr></thead>
+        <tbody class="divide-y divide-slate-100">
+          {{#each reports.byTable}}
+            <tr><td class="py-2">{{this.table_number}}</td><td class="py-2">{{this.total}}</td><td class="py-2">{{this.guests}}</td><td class="py-2">{{this.no_shows}}</td></tr>
+          {{else}}
+            <tr><td colspan="4" class="py-4 text-slate-500">No tables yet.</td></tr>
+          {{/each}}
+        </tbody>
+      </table>
+    </div>
+  </section>
+
+  <section class="mt-6 overflow-x-auto rounded-xl border border-slate-200 bg-white p-5 shadow-sm">
+    <h2 class="text-lg font-semibold text-slate-900">Daily activity</h2>
+    <table class="mt-4 w-full text-left text-sm">
+      <thead class="text-xs uppercase tracking-wide text-slate-500">
+        <tr><th class="py-2">Date</th><th class="py-2">Bookings</th><th class="py-2">Guests</th><th class="py-2">Confirmed</th><th class="py-2">Seated</th><th class="py-2">Completed</th><th class="py-2">Cancelled</th><th class="py-2">No-shows</th></tr>
+      </thead>
+      <tbody class="divide-y divide-slate-100">
+        {{#each reports.byDate}}
+          <tr>
+            <td class="py-2 font-medium">{{this.date}}</td>
+            <td class="py-2">{{this.total}}</td>
+            <td class="py-2">{{this.guests}}</td>
+            <td class="py-2">{{this.confirmed}}</td>
+            <td class="py-2">{{this.seated}}</td>
+            <td class="py-2">{{this.completed}}</td>
+            <td class="py-2">{{this.cancelled}}</td>
+            <td class="py-2">{{this.no_show}}</td>
+          </tr>
+        {{else}}
+          <tr><td colspan="8" class="py-4 text-slate-500">No reservations in this period.</td></tr>
+        {{/each}}
+      </tbody>
+    </table>
+  </section>
+</main>
+{{> footer}}

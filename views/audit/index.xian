@@ -1,0 +1,89 @@
+{{> head}}
+{{> header}}
+<main class="mx-auto max-w-7xl px-4 py-10">
+  <div class="flex flex-wrap items-end justify-between gap-4">
+    <div>
+      <h1 class="text-2xl font-bold">Audit log</h1>
+      <p class="mt-1 text-sm text-slate-500">{{pagination.total}} matching events</p>
+    </div>
+    <a class="rounded-lg border border-slate-300 bg-white px-4 py-2 text-sm hover:bg-slate-50" href="/audit/export{{pagination.suffix}}">Export CSV</a>
+  </div>
+
+  <form method="get" action="/audit" class="mt-6 grid gap-3 rounded-xl bg-white p-5 shadow-sm sm:grid-cols-2 lg:grid-cols-5">
+    <div>
+      <label class="block text-xs font-medium text-slate-600" for="action">Action</label>
+      <input class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm" id="action" name="action" list="audit-actions" value="{{filters.action}}" placeholder="LOGIN_SUCCESS">
+      <datalist id="audit-actions">
+        {{#each actions}}<option value="{{this}}"></option>{{/each}}
+      </datalist>
+    </div>
+    <div>
+      <label class="block text-xs font-medium text-slate-600" for="entity_type">Entity type</label>
+      <input class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm" id="entity_type" name="entity_type" list="audit-entities" value="{{filters.entity_type}}" placeholder="Order">
+      <datalist id="audit-entities">
+        {{#each entityTypes}}<option value="{{this}}"></option>{{/each}}
+      </datalist>
+    </div>
+    <div>
+      <label class="block text-xs font-medium text-slate-600" for="user_id">User ID</label>
+      <input class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm" id="user_id" name="user_id" inputmode="numeric" value="{{filters.user_id}}" placeholder="Any">
+    </div>
+    <div>
+      <label class="block text-xs font-medium text-slate-600" for="from">From</label>
+      <input class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm" id="from" name="from" type="date" value="{{filters.from}}">
+    </div>
+    <div class="flex items-end gap-2">
+      <div class="flex-1">
+        <label class="block text-xs font-medium text-slate-600" for="to">To</label>
+        <input class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm" id="to" name="to" type="date" value="{{filters.to}}">
+      </div>
+      <button class="mt-1 rounded-lg bg-emerald-600 px-4 py-2 text-sm text-white hover:bg-emerald-700" type="submit">Filter</button>
+    </div>
+  </form>
+
+  <div class="mt-6 overflow-x-auto rounded-xl bg-white shadow-sm">
+    <table class="min-w-full text-sm">
+      <thead class="bg-slate-50 text-left text-xs uppercase tracking-wide text-slate-500">
+        <tr>
+          <th class="px-4 py-3">When</th>
+          <th class="px-4 py-3">Action</th>
+          <th class="px-4 py-3">Actor</th>
+          <th class="px-4 py-3">Entity</th>
+          <th class="px-4 py-3">IP</th>
+          <th class="px-4 py-3">Details</th>
+        </tr>
+      </thead>
+      <tbody class="divide-y divide-slate-100">
+        {{#each logs}}
+          <tr class="hover:bg-slate-50">
+            <td class="whitespace-nowrap px-4 py-3 text-slate-500">{{created_at}}</td>
+            <td class="whitespace-nowrap px-4 py-3"><span class="rounded-full bg-slate-100 px-2 py-1 font-mono text-xs text-slate-700">{{action}}</span></td>
+            <td class="px-4 py-3">{{actor_name}}</td>
+            <td class="px-4 py-3">{{#if entity_type}}{{entity_type}} #{{entity_id}}{{else}}<span class="text-slate-400">—</span>{{/if}}</td>
+            <td class="whitespace-nowrap px-4 py-3 text-slate-500">{{#if ip_address}}{{ip_address}}{{else}}—{{/if}}</td>
+            <td class="px-4 py-3">
+              {{#if details_json}}<pre class="max-w-md overflow-x-auto rounded bg-slate-50 p-2 text-xs text-slate-600">{{details_json}}</pre>{{else}}<span class="text-slate-400">—</span>{{/if}}
+            </td>
+          </tr>
+        {{else}}
+          <tr><td colspan="6" class="px-4 py-10 text-center text-slate-500">No audit events match these filters.</td></tr>
+        {{/each}}
+      </tbody>
+    </table>
+  </div>
+
+  {{#if pagination.totalPages}}
+    <nav class="mt-5 flex items-center justify-between text-sm" aria-label="Audit log pagination">
+      <span class="text-slate-500">Page {{pagination.page}} of {{pagination.totalPages}}</span>
+      <div class="flex gap-2">
+        {{#if pagination.hasPrev}}
+          <a class="rounded-lg border border-slate-300 bg-white px-3 py-2 hover:bg-slate-50" href="/audit?page={{pagination.prevPage}}{{pagination.suffix}}">Previous</a>
+        {{/if}}
+        {{#if pagination.hasNext}}
+          <a class="rounded-lg border border-slate-300 bg-white px-3 py-2 hover:bg-slate-50" href="/audit?page={{pagination.nextPage}}{{pagination.suffix}}">Next</a>
+        {{/if}}
+      </div>
+    </nav>
+  {{/if}}
+</main>
+{{> footer}}
