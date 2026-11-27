@@ -1,19 +1,37 @@
 {{> head}}
 {{> header}}
 <main class="mx-auto max-w-7xl px-4 py-12">
-  <section class="card app-hero relative overflow-hidden p-8 sm:p-12">
+  <section class="card app-hero relative overflow-hidden bg-cover bg-center p-8 sm:p-12" {{#if storeSettings.hero_image_url}}style="background-image:linear-gradient(90deg,rgba(255,255,255,.96),rgba(255,255,255,.76)),url('{{storeSettings.hero_image_url}}')"{{/if}}>
     <div class="relative max-w-3xl">
       <p class="text-xs font-bold uppercase tracking-[0.22em] text-emerald-600">One restaurant, one system</p>
-      <h1 class="page-title mt-3 text-4xl sm:text-5xl">Welcome to KitChain</h1>
+      <h1 class="page-title mt-3 text-4xl sm:text-5xl">{{storeSettings.hero_headline}}</h1>
       <p class="mt-4 max-w-2xl text-base leading-relaxed text-slate-600">
-        Counter sales, online orders, table reservations, staff payroll, and kitchen inventory — connected in one place.
+        {{storeSettings.hero_subtitle}}
       </p>
       <div class="mt-8 flex flex-wrap gap-3">
-        <a href="/menu" class="btn-primary">Browse the menu <span aria-hidden="true">→</span></a>
+        <a href="/menu" class="btn-primary">{{storeSettings.hero_cta_label}} <span aria-hidden="true">→</span></a>
         <a href="/reservations/new" class="btn-secondary">Book a table</a>
       </div>
     </div>
   </section>
+
+  {{#if featuredProducts.length}}
+    <section class="mt-10">
+      <h2 class="text-2xl font-bold text-slate-900">Featured menu</h2>
+      <div class="mt-5 grid gap-5 sm:grid-cols-2 lg:grid-cols-4">
+        {{#each featuredProducts}}
+          <a class="card card-hover overflow-hidden" href="/menu/{{id}}">
+            {{#if image_url}}<img class="h-36 w-full object-cover" src="{{image_url}}" alt="{{name}}">{{/if}}
+            <div class="p-4">
+              <p class="text-xs uppercase tracking-wide text-emerald-700">{{category.name}}</p>
+              <h3 class="mt-1 font-semibold text-slate-900">{{name}}</h3>
+              <p class="mt-2 font-bold text-emerald-700">{{currency price}}</p>
+            </div>
+          </a>
+        {{/each}}
+      </div>
+    </section>
+  {{/if}}
 
   <section class="mt-10 grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
     <div class="card card-hover p-6">

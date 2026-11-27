@@ -1,31 +1,39 @@
 {{> head}}
 {{> header}}
-{{> flash}}
 <main class="mx-auto max-w-7xl px-4 py-10">
-  <div class="flex flex-wrap items-start justify-between gap-4">
+  <div class="flex flex-wrap items-center justify-between gap-3">
     <div>
       <h1 class="page-title">Inventory</h1>
       <p class="page-subtitle">Products, amounts, prices, and expiry dates.</p>
     </div>
-    <nav class="flex flex-wrap gap-2 text-sm">
-      <a class="btn-secondary" href="/inventory/waste">Waste log</a>
-      <a class="btn-secondary" href="/inventory/movements">Movements</a>
-      {{#if canManage}}
+    <div class="flex flex-wrap items-center gap-2">
+      {{#if canEditProduct}}
         <a class="btn-primary" href="/inventory/add">Add product</a>
       {{/if}}
-    </nav>
+    </div>
   </div>
+  {{> flash}}
 
-  <section class="mt-6 grid gap-4 sm:grid-cols-3" aria-label="Inventory summary">
+  <section class="mt-6 grid gap-4 sm:grid-cols-2 lg:grid-cols-5" aria-label="Inventory summary">
     <div class="card p-5">
       <p class="text-sm text-slate-500">Products</p>
       <p class="mt-1 text-2xl font-semibold text-slate-900">{{metrics.trackedProducts}}</p>
-      <p class="mt-1 text-xs text-slate-400">{{#if includeArchived}}Active and archived{{else}}Active only{{/if}}</p>
+      <p class="mt-1 text-xs text-slate-400">Active products only</p>
     </div>
     <div class="card p-5">
       <p class="text-sm text-slate-500">In stock</p>
       <p class="mt-1 text-2xl font-semibold text-emerald-700">{{metrics.inStockCount}}</p>
       <p class="mt-1 text-xs text-slate-400">{{metrics.outCount}} out of stock</p>
+    </div>
+    <div class="card p-5">
+      <p class="text-sm text-slate-500">Low stock</p>
+      <p class="mt-1 text-2xl font-semibold text-amber-700">{{metrics.lowCount}}</p>
+      <p class="mt-1 text-xs text-slate-400">At or below reorder level</p>
+    </div>
+    <div class="card p-5">
+      <p class="text-sm text-slate-500">High stock</p>
+      <p class="mt-1 text-2xl font-semibold text-sky-700">{{metrics.highCount}}</p>
+      <p class="mt-1 text-xs text-slate-400">More than 2× reorder level</p>
     </div>
     <div class="card p-5">
       <p class="text-sm text-slate-500">Expired</p>
@@ -40,9 +48,10 @@
       <div class="flex flex-wrap items-center gap-2 text-sm">
         <a class="rounded-xl px-3 py-1.5 {{#if (eq statusFilter "all")}}bg-emerald-600 text-white{{else}}border border-slate-200 bg-white hover:bg-slate-50{{/if}}" href="{{filterLinks.all}}">All</a>
         <a class="rounded-xl px-3 py-1.5 {{#if (eq statusFilter "ok")}}bg-emerald-600 text-white{{else}}border border-slate-200 bg-white hover:bg-slate-50{{/if}}" href="{{filterLinks.ok}}">In stock</a>
+        <a class="rounded-xl px-3 py-1.5 {{#if (eq statusFilter "low")}}bg-emerald-600 text-white{{else}}border border-slate-200 bg-white hover:bg-slate-50{{/if}}" href="{{filterLinks.low}}">Low</a>
         <a class="rounded-xl px-3 py-1.5 {{#if (eq statusFilter "out")}}bg-emerald-600 text-white{{else}}border border-slate-200 bg-white hover:bg-slate-50{{/if}}" href="{{filterLinks.out}}">Out</a>
+        <a class="rounded-xl px-3 py-1.5 {{#if (eq statusFilter "high")}}bg-emerald-600 text-white{{else}}border border-slate-200 bg-white hover:bg-slate-50{{/if}}" href="{{filterLinks.high}}">High stock</a>
         <a class="rounded-xl px-3 py-1.5 {{#if (eq statusFilter "expired")}}bg-emerald-600 text-white{{else}}border border-slate-200 bg-white hover:bg-slate-50{{/if}}" href="{{filterLinks.expired}}">Expired</a>
-        <a class="btn-secondary px-3 py-1.5" href="{{archivedToggleUrl}}">{{#if includeArchived}}Hide archived{{else}}Show archived{{/if}}</a>
       </div>
     </div>
     <p class="mt-2 text-xs text-slate-400">Click a photo or product name to view full details.</p>
@@ -101,7 +110,7 @@
                 <span class="mt-1 block text-xs text-slate-500">{{#if availability}}For sale{{else}}Not for sale{{/if}}</span>
               </td>
               <td class="px-3 py-2">
-                {{#if ../canManage}}
+                {{#if ../canEditProduct}}
                   <a class="btn-secondary px-3 py-1.5 text-xs" href="/inventory/edit/{{id}}">Edit</a>
                 {{else}}
                   <span class="text-xs text-slate-400">View only</span>
@@ -129,7 +138,7 @@
               <span class="badge {{statusMeta.className}}">{{statusMeta.label}}</span>
             </div>
             <p class="mt-1 text-xs text-slate-500">{{stockDisplay}} {{unit}} on hand · Expires {{expiryLabel}}</p>
-            {{#if ../canManage}}<a class="mt-2 inline-block text-xs font-medium text-emerald-700 hover:underline" href="/inventory/edit/{{id}}">Edit product</a>{{/if}}
+            {{#if ../canEditProduct}}<a class="mt-2 inline-block text-xs font-medium text-emerald-700 hover:underline" href="/inventory/edit/{{id}}">Edit product</a>{{/if}}
           </li>
         {{/each}}
       </ul>

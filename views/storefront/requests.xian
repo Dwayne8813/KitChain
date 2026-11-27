@@ -34,6 +34,17 @@
         {{#if rejection_reason}}
           <p class="mt-3 rounded-lg border border-rose-200 bg-rose-50 px-3 py-2 text-sm text-rose-800">{{rejection_reason}}</p>
         {{/if}}
+        {{#if history.length}}
+          <ol class="mt-4 space-y-1 border-t border-slate-100 pt-3 text-xs text-slate-500">
+            {{#each history}}<li>{{status}} · {{created_at}}{{#if reason}} · {{reason}}{{/if}}</li>{{/each}}
+          </ol>
+        {{/if}}
+        {{#if (eq status "pending")}}
+          <form class="mt-3" method="post" action="/requests/{{id}}/cancel" onsubmit="return confirm('Cancel this request?');">
+            <input type="hidden" name="_csrf" value="{{@root.csrfToken}}">
+            <button class="rounded-lg border border-rose-300 px-3 py-1.5 text-xs text-rose-700 hover:bg-rose-50" type="submit">Cancel request</button>
+          </form>
+        {{/if}}
       </article>
     {{else}}
       <div class="rounded-xl border border-slate-200 bg-white px-6 py-12 text-center text-slate-600">

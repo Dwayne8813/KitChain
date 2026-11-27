@@ -1,21 +1,29 @@
 {{> head}}
 {{> header}}
+<style>
+  @media print {
+    .no-print, .report-summary, .period-breakdowns, header, footer { display: none !important; }
+    main { max-width: none !important; padding: 0 !important; }
+    .transaction-table { overflow: visible !important; border: 0 !important; box-shadow: none !important; }
+    .transaction-table table { min-width: 100% !important; font-size: 10px !important; }
+    .transaction-table th, .transaction-table td { padding: 5px !important; }
+  }
+</style>
 <main class="mx-auto max-w-6xl px-4 py-10">
   <div class="flex flex-wrap items-center justify-between gap-3">
     <div>
       <h1 class="text-2xl font-bold">Sales reports</h1>
-      <p class="mt-2 text-sm text-slate-600">Counter sales summary for the selected date range.</p>
+      <p class="mt-2 text-sm text-slate-600">Transaction report for {{timezone}}.</p>
     </div>
-    <a class="text-sm font-medium text-emerald-700 hover:underline" href="/pos">Back to terminal</a>
+    <div class="no-print flex items-center gap-4">
+      <a class="text-sm font-medium text-emerald-700 hover:underline" href="{{exportUrl}}">Export CSV / Excel</a>
+      <button class="text-sm font-medium text-slate-700 hover:underline" type="button" onclick="window.print()">Print / Save PDF</button>
+    </div>
   </div>
 
   {{> flash}}
 
-  {{#if reportError}}
-    <div class="mt-4 rounded-lg border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-800">{{reportError}} Showing the default date range.</div>
-  {{/if}}
-
-  <form method="get" action="/pos/reports" class="mt-6 flex flex-wrap items-end gap-3 rounded-xl border border-slate-200 bg-white p-5 shadow-sm">
+  <form method="get" action="/pos/reports" class="no-print mt-6 flex flex-wrap items-end gap-3 rounded-xl border border-slate-200 bg-white p-5 shadow-sm">
     <div>
       <label class="block text-xs font-medium text-slate-600" for="startDate">From</label>
       <input class="mt-1 rounded-lg border border-slate-300 px-3 py-2 text-sm" id="startDate" name="startDate" type="date" value="{{range.startDate}}" required>
@@ -24,10 +32,36 @@
       <label class="block text-xs font-medium text-slate-600" for="endDate">To</label>
       <input class="mt-1 rounded-lg border border-slate-300 px-3 py-2 text-sm" id="endDate" name="endDate" type="date" value="{{range.endDate}}" required>
     </div>
+    <div>
+      <label class="block text-xs font-medium text-slate-600" for="method">Payment method</label>
+      <select class="mt-1 rounded-lg border border-slate-300 px-3 py-2 text-sm" id="method" name="method">
+        <option value="">All methods</option>
+        {{#each paymentMethods}}
+          <option value="{{this}}" {{#if (eq ../filters.method this)}}selected{{/if}}>{{this}}</option>
+        {{/each}}
+      </select>
+    </div>
+    <div>
+      <label class="block text-xs font-medium text-slate-600" for="cashier">Cashier</label>
+      <select class="mt-1 rounded-lg border border-slate-300 px-3 py-2 text-sm" id="cashier" name="cashier">
+        <option value="">All cashiers</option>
+        {{#each cashiers}}
+          <option value="{{id}}" {{#if (eq id ../filters.cashierId)}}selected{{/if}}>{{full_name}}</option>
+        {{/each}}
+      </select>
+    </div>
+    <div>
+      <label class="block text-xs font-medium text-slate-600" for="status">View</label>
+      <select class="mt-1 rounded-lg border border-slate-300 px-3 py-2 text-sm" id="status" name="status">
+        <option value="active" {{#if (eq filters.status "active")}}selected{{/if}}>Active</option>
+        <option value="void" {{#if (eq filters.status "void")}}selected{{/if}}>Voided</option>
+        <option value="all" {{#if (eq filters.status "all")}}selected{{/if}}>All</option>
+      </select>
+    </div>
     <button type="submit" class="rounded-lg bg-emerald-600 px-4 py-2 text-sm font-semibold text-white hover:bg-emerald-700">Generate report</button>
   </form>
 
-  <div class="mt-6 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+  <div class="report-summary mt-6 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
     <div class="rounded-xl border border-slate-200 bg-white p-5 shadow-sm">
       <p class="text-xs uppercase tracking-wide text-slate-500">Total sales</p>
       <p class="mt-2 text-2xl font-bold text-emerald-700">{{currency report.totalSales}}</p>
@@ -46,9 +80,52 @@
     </div>
   </div>
 
-  <div class="mt-6 grid gap-6 lg:grid-cols-2">
+  <section class="transaction-table mt-6 overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm">
+    <div class="flex flex-wrap items-center justify-between gap-3 border-b border-slate-200 px-5 py-4">
+      <div>
+        <h2 class="text-lg font-semibold">Transactions</h2>
+        <p class="text-xs text-slate-500">{{pagination.count}} matching records · page {{pagination.page}} of {{pagination.totalPages}}</p>
+      </div>
+      <div class="no-print flex gap-3">
+        {{#if pagination.hasPrev}}<a class="text-sm font-medium text-emerald-700 hover:underline" href="{{pagination.prevUrl}}">Previous</a>{{/if}}
+        {{#if pagination.hasNext}}<a class="text-sm font-medium text-emerald-700 hover:underline" href="{{pagination.nextUrl}}">Next</a>{{/if}}
+      </div>
+    </div>
+    <div class="overflow-x-auto">
+      <table class="w-full min-w-[1000px] text-sm">
+        <thead class="bg-slate-50 text-left text-xs uppercase tracking-wide text-slate-500">
+          <tr>
+            <th class="px-4 py-3">Date/time</th><th class="px-4 py-3">Invoice</th><th class="px-4 py-3">Items</th>
+            <th class="px-4 py-3 text-right">Subtotal</th><th class="px-4 py-3 text-right">Tax</th>
+            <th class="px-4 py-3 text-right">Discount</th><th class="px-4 py-3 text-right">Total</th>
+            <th class="px-4 py-3">Payment</th><th class="px-4 py-3">Cashier</th><th class="px-4 py-3">Status</th>
+          </tr>
+        </thead>
+        <tbody class="divide-y divide-slate-100">
+          {{#each transactions}}
+            <tr class="align-top">
+              <td class="whitespace-nowrap px-4 py-3">{{displayCreatedAt}}</td>
+              <td class="px-4 py-3"><a class="font-medium text-emerald-700 hover:underline" href="/pos/receipt/{{id}}">{{order_number}}</a></td>
+              <td class="max-w-xs px-4 py-3">{{#each items}}{{product_name}} x {{quantity}}{{#unless @last}}<br>{{/unless}}{{/each}}</td>
+              <td class="whitespace-nowrap px-4 py-3 text-right">{{currency subtotal}}</td>
+              <td class="whitespace-nowrap px-4 py-3 text-right">{{currency tax}}</td>
+              <td class="whitespace-nowrap px-4 py-3 text-right">{{currency discount}}</td>
+              <td class="whitespace-nowrap px-4 py-3 text-right font-semibold">{{currency total_amount}}</td>
+              <td class="px-4 py-3">{{payment.method}}</td>
+              <td class="px-4 py-3">{{cashier.full_name}}</td>
+              <td class="px-4 py-3">{{status}}</td>
+            </tr>
+          {{else}}
+            <tr><td class="px-5 py-8 text-center text-slate-500" colspan="10">No transactions match these filters.</td></tr>
+          {{/each}}
+        </tbody>
+      </table>
+    </div>
+  </section>
+
+  <div class="period-breakdowns mt-6 grid gap-6 lg:grid-cols-2">
     <section class="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm">
-      <h2 class="border-b border-slate-200 px-5 py-4 text-lg font-semibold">Daily breakdown</h2>
+      <h2 class="border-b border-slate-200 px-5 py-4 text-lg font-semibold">Daily breakdown · date range</h2>
       <div class="max-h-96 overflow-y-auto">
         <table class="w-full text-sm">
           <thead class="bg-slate-50 text-left text-xs uppercase tracking-wide text-slate-500">

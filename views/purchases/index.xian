@@ -1,0 +1,120 @@
+{{> head}}
+{{> header}}
+<main class="mx-auto max-w-7xl px-4 py-10">
+  <div class="flex flex-wrap items-center justify-between gap-3">
+    <div>
+      <h1 class="text-2xl font-bold">Purchase orders</h1>
+      <p class="mt-2 text-sm text-slate-600">Create multi-item orders and receive stock into inventory.</p>
+    </div>
+  </div>
+  {{> flash}}
+
+  <section class="mt-6 rounded-xl border border-slate-200 bg-white p-5 shadow-sm">
+    <h2 class="text-lg font-semibold">New purchase order</h2>
+    {{#if suppliers.length}}
+      {{#if products.length}}
+        <form method="post" action="/purchases" id="purchase-form" class="mt-4 space-y-4">
+          <input type="hidden" name="_csrf" value="{{csrfToken}}">
+          <div class="max-w-md">
+            <label for="supplierId" class="block text-sm font-medium">Supplier</label>
+            <select id="supplierId" name="supplierId" required class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2">
+              <option value="">Select supplier</option>
+              {{#each suppliers}}<option value="{{id}}">{{name}}</option>{{/each}}
+            </select>
+          </div>
+          <div id="purchase-lines" class="space-y-3">
+            <div class="purchase-line grid gap-2 rounded-lg border border-slate-200 p-3 xl:grid-cols-[minmax(0,1fr)_8rem_9rem_auto]">
+              <select name="productId[]" required aria-label="Product" class="rounded-lg border border-slate-300 px-3 py-2">
+                <option value="">Select product</option>
+                {{#each products}}<option value="{{id}}">{{name}} ({{sku}})</option>{{/each}}
+              </select>
+              <input name="quantity[]" type="number" min="0.001" step="0.001" required placeholder="Quantity" aria-label="Quantity" class="rounded-lg border border-slate-300 px-3 py-2">
+              <input name="unitCost[]" type="number" min="0" step="0.01" required placeholder="Unit cost" aria-label="Unit cost" class="rounded-lg border border-slate-300 px-3 py-2">
+              <button type="button" class="remove-line rounded-lg px-3 py-2 text-sm text-rose-700 hover:bg-rose-50">Remove</button>
+            </div>
+          </div>
+          <template id="purchase-line-template">
+            <div class="purchase-line grid gap-2 rounded-lg border border-slate-200 p-3 xl:grid-cols-[minmax(0,1fr)_8rem_9rem_auto]">
+              <select name="productId[]" required aria-label="Product" class="rounded-lg border border-slate-300 px-3 py-2">
+                <option value="">Select product</option>
+                {{#each products}}<option value="{{id}}">{{name}} ({{sku}})</option>{{/each}}
+              </select>
+              <input name="quantity[]" type="number" min="0.001" step="0.001" required placeholder="Quantity" aria-label="Quantity" class="rounded-lg border border-slate-300 px-3 py-2">
+              <input name="unitCost[]" type="number" min="0" step="0.01" required placeholder="Unit cost" aria-label="Unit cost" class="rounded-lg border border-slate-300 px-3 py-2">
+              <button type="button" class="remove-line rounded-lg px-3 py-2 text-sm text-rose-700 hover:bg-rose-50">Remove</button>
+            </div>
+          </template>
+          <div class="flex flex-wrap gap-3">
+            <button type="button" id="add-purchase-line" class="rounded-lg border border-slate-300 px-4 py-2 text-sm font-medium hover:bg-slate-50">Add product</button>
+            <button type="submit" class="rounded-lg bg-emerald-600 px-4 py-2 text-sm font-semibold text-white hover:bg-emerald-700">Create purchase order</button>
+          </div>
+        </form>
+      {{else}}
+        <p class="mt-3 text-sm text-slate-600">Add active products before creating a purchase order.</p>
+      {{/if}}
+    {{else}}
+      <p class="mt-3 text-sm text-slate-600">Add an active supplier in Admin → Master data before creating a purchase order.</p>
+    {{/if}}
+  </section>
+
+  <section class="mt-8">
+    <h2 class="mb-3 text-lg font-semibold">Recent purchase orders</h2>
+    <div class="overflow-x-auto rounded-xl border border-slate-200 bg-white shadow-sm">
+      <table class="w-full text-left text-sm">
+        <thead class="bg-slate-50 text-xs uppercase tracking-wide text-slate-500">
+          <tr><th class="px-4 py-3">Reference</th><th class="px-4 py-3">Supplier</th><th class="px-4 py-3">Items</th><th class="px-4 py-3 text-right">Total</th><th class="px-4 py-3">Status</th><th class="px-4 py-3">Action</th></tr>
+        </thead>
+        <tbody class="divide-y divide-slate-100">
+          {{#each orders}}
+            <tr class="align-top">
+              <td class="whitespace-nowrap px-4 py-3 font-medium">{{reference_number}}</td>
+              <td class="px-4 py-3">{{supplier.name}}</td>
+              <td class="px-4 py-3">
+                <ul class="space-y-1">
+                  {{#each items}}<li>{{product.name}} — {{quantity}} × {{currency unit_cost}}</li>{{/each}}
+                </ul>
+              </td>
+              <td class="whitespace-nowrap px-4 py-3 text-right">{{currency total_amount}}</td>
+              <td class="px-4 py-3 capitalize">{{status}}</td>
+              <td class="px-4 py-3">
+                {{#if (eq status 'pending')}}
+                  <div class="flex flex-wrap gap-2">
+                    <form method="post" action="/purchases/{{id}}/receive" onsubmit="return confirm('Receive this purchase and add all items to stock?');">
+                      <input type="hidden" name="_csrf" value="{{@root.csrfToken}}">
+                      <button class="rounded bg-emerald-600 px-3 py-1.5 text-xs font-semibold text-white">Receive</button>
+                    </form>
+                    <form method="post" action="/purchases/{{id}}/cancel" onsubmit="return confirm('Cancel this purchase order?');">
+                      <input type="hidden" name="_csrf" value="{{@root.csrfToken}}">
+                      <button class="rounded border border-rose-200 px-3 py-1.5 text-xs text-rose-700">Cancel</button>
+                    </form>
+                  </div>
+                {{else}}—{{/if}}
+              </td>
+            </tr>
+          {{else}}
+            <tr><td class="px-4 py-6 text-slate-500" colspan="6">No purchase orders have been created.</td></tr>
+          {{/each}}
+        </tbody>
+      </table>
+    </div>
+  </section>
+</main>
+{{#if suppliers.length}}
+  <script>
+    (function () {
+      var lines = document.getElementById('purchase-lines');
+      var template = document.getElementById('purchase-line-template');
+      var add = document.getElementById('add-purchase-line');
+      if (!lines || !template || !add) return;
+      add.addEventListener('click', function () {
+        lines.appendChild(template.content.firstElementChild.cloneNode(true));
+      });
+      lines.addEventListener('click', function (event) {
+        var remove = event.target.closest('.remove-line');
+        if (!remove) return;
+        if (lines.children.length > 1) remove.closest('.purchase-line').remove();
+      });
+    })();
+  </script>
+{{/if}}
+{{> footer}}

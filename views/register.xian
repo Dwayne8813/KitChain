@@ -22,6 +22,10 @@
       <input class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2" id="password" name="password" type="password" minlength="12" required>
       <p class="mt-1 text-xs text-slate-500">At least 12 characters.</p>
     </div>
+    <div>
+      <label class="block text-sm font-medium" for="password_confirmation">Confirm password</label>
+      <input class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2" id="password_confirmation" name="password_confirmation" type="password" minlength="12" required>
+    </div>
     <button class="w-full rounded-lg bg-emerald-600 px-4 py-2 text-white hover:bg-emerald-700" type="submit">Register</button>
   </form>
 </main>

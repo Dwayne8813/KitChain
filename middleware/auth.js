@@ -7,6 +7,7 @@ export async function loadCurrentUser(req, res, next) {
   res.locals.isManager = false;
   res.locals.isStaff = false;
   res.locals.isCashier = false;
+  res.locals.isPosUser = false;
   res.locals.isCustomer = false;
 
   if (!req.session || !req.session.userId) return next();
@@ -25,6 +26,7 @@ export async function loadCurrentUser(req, res, next) {
     res.locals.isManager = ["admin", "manager"].includes(user.role);
     res.locals.isStaff = ["admin", "manager", "staff"].includes(user.role);
     res.locals.isCashier = ["admin", "manager", "cashier"].includes(user.role);
+    res.locals.isPosUser = ["admin", "manager", "cashier", "staff"].includes(user.role);
     res.locals.isCustomer = user.role === "customer";
     return next();
   } catch (error) {
@@ -73,4 +75,5 @@ export const requireAdmin = requireRole("admin");
 export const requireManager = requireRole("admin", "manager");
 export const requireStaff = requireRole("admin", "manager", "staff");
 export const requireCashier = requireRole("admin", "manager", "cashier");
+export const requirePosUser = requireRole("admin", "manager", "cashier", "staff");
 export const requireCustomer = requireRole("customer");

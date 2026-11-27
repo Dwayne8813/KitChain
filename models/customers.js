@@ -10,7 +10,9 @@ export const Customer = sequelize.define(
     phone: { type: DataTypes.STRING(30), allowNull: false, unique: true },
     email: { type: DataTypes.STRING(255), allowNull: true },
     address: { type: DataTypes.STRING(500), allowNull: true },
-    status: { type: DataTypes.ENUM("active", "inactive"), allowNull: false, defaultValue: "active" }
+    status: { type: DataTypes.ENUM("active", "inactive"), allowNull: false, defaultValue: "active" },
+    is_archived: { type: DataTypes.BOOLEAN, allowNull: false, defaultValue: false },
+    archived_at: { type: DataTypes.DATE, allowNull: true }
   },
   { tableName: "customers" }
 );

@@ -11,12 +11,6 @@
 
   {{> flash}}
 
-  <nav class="mt-6 flex flex-wrap gap-2 text-sm">
-    {{#each links}}
-      <a href="{{href}}" class="rounded-full border px-3 py-1 {{#if active}}border-emerald-600 bg-emerald-50 font-semibold text-emerald-700{{else}}border-slate-300 bg-white text-slate-600 hover:bg-slate-50{{/if}}">{{label}}</a>
-    {{/each}}
-  </nav>
-
   <div class="mt-6 overflow-x-auto rounded-xl border border-slate-200 bg-white shadow-sm">
     <table class="min-w-full divide-y divide-slate-200 text-sm">
       <thead class="bg-slate-50 text-left text-xs uppercase tracking-wide text-slate-500">

@@ -7,6 +7,22 @@ function userFacing(message) {
   return error;
 }
 
+function quantityToMilli(value) {
+  const match = /^(\d+)(?:\.(\d{1,3}))?$/.exec(String(value ?? "0").trim());
+  if (!match) throw new Error("Stored stock quantity is invalid.");
+  return BigInt(match[1]) * 1000n + BigInt((match[2] || "").padEnd(3, "0") || "0");
+}
+
+function moneyToCents(value) {
+  const match = /^(\d+)(?:\.(\d{1,2}))?$/.exec(String(value ?? "0").trim());
+  if (!match) throw new Error("Stored product cost is invalid.");
+  return BigInt(match[1]) * 100n + BigInt((match[2] || "").padEnd(2, "0") || "0");
+}
+
+function centsToMoney(cents) {
+  return `${cents / 100n}.${String(cents % 100n).padStart(2, "0")}`;
+}
+
 /**
  * Return a coarse stock status. Expiry takes priority over quantity because an
  * expired item should be reviewed even if the ledger still shows units on hand.
@@ -18,10 +34,11 @@ export function stockStatus(product) {
   const today = new Date().toISOString().slice(0, 10);
   if (expiry && expiry < today) return "expired";
 
-  const stock = Number(product.stock ?? 0);
-  const reorder = Number(product.reorder_level ?? 0);
-  if (!Number.isFinite(stock) || stock <= 0) return "out";
-  if (Number.isFinite(reorder) && stock <= reorder) return "low";
+  const stock = quantityToMilli(product.stock);
+  const reorder = quantityToMilli(product.reorder_level);
+  if (stock <= 0n) return "out";
+  if (stock <= reorder) return "low";
+  if (reorder > 0n && stock > reorder * 2n) return "high";
   return "ok";
 }
 
@@ -31,10 +48,11 @@ export function stockStatus(product) {
  */
 export function inventoryMetrics(products = []) {
   const items = Array.isArray(products) ? products : [];
-  let totalValueCents = 0;
+  let totalValueCents = 0n;
   let lowCount = 0;
   let outCount = 0;
   let expiredCount = 0;
+  let highCount = 0;
   const lowStock = [];
 
   for (const raw of items) {
@@ -42,22 +60,22 @@ export function inventoryMetrics(products = []) {
     if (!product) continue;
 
     const status = stockStatus(product);
-    const quantity = Number(product.stock ?? 0);
-    const unitCost = Number(product.cost ?? product.price ?? 0);
-    const safeQuantity = Number.isFinite(quantity) ? quantity : 0;
-    const safeCost = Number.isFinite(unitCost) ? unitCost : 0;
-    totalValueCents += Math.round(safeQuantity * safeCost * 100);
+    const quantityMilli = quantityToMilli(product.stock);
+    const unitCostCents = moneyToCents(product.cost ?? product.price ?? 0);
+    totalValueCents += (quantityMilli * unitCostCents + 500n) / 1000n;
 
     if (status === "low") lowCount += 1;
     if (status === "out") outCount += 1;
     if (status === "expired") expiredCount += 1;
-    if (status !== "ok") lowStock.push({ ...product, status });
+    if (status === "high") highCount += 1;
+    if (["low", "out", "expired"].includes(status)) lowStock.push({ ...product, status });
   }
 
   return {
-    totalValue: (totalValueCents / 100).toFixed(2),
+    totalValue: centsToMoney(totalValueCents),
     trackedProducts: items.length,
-    inStockCount: items.length - lowCount - outCount - expiredCount,
+    inStockCount: items.filter((raw) => stockStatus(raw && typeof raw.get === "function" ? raw.get({ plain: true }) : raw) === "ok").length,
+    highCount,
     lowCount,
     outCount,
     lowOutCount: lowCount + outCount,

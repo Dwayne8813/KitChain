@@ -9,7 +9,10 @@ import { config } from "./config/env.js";
 import { PUBLIC_DIR, VIEWS_DIR, PARTIALS_DIR } from "./config/paths.js";
 import { csrfProtection } from "./middleware/csrf.js";
 import { loadCurrentUser } from "./middleware/auth.js";
+import { loadNavigation } from "./middleware/navigation.js";
 import { errorHandler, notFound } from "./middleware/error.js";
+import { securityHeaders } from "./middleware/securityHeaders.js";
+import { MySQLSessionStore } from "./middleware/mysqlSessionStore.js";
 import routes from "./routes/index.js";
 import "./models/index.js";
 
@@ -32,6 +35,7 @@ app.engine("xian", (filePath, options, callback) => hbs.__express(filePath, opti
 app.set("view engine", "xian");
 app.set("views", VIEWS_DIR);
 
+app.use(securityHeaders);
 app.use(express.json());
 app.use(express.urlencoded({ extended: true }));
 app.use(express.static(PUBLIC_DIR));
@@ -40,6 +44,7 @@ app.use(
   session({
     name: "kitchain.sid",
     secret: config.sessionSecret,
+    ...(config.nodeEnv === "test" ? {} : { store: new MySQLSessionStore() }),
     resave: false,
     saveUninitialized: false,
     cookie: {
@@ -54,6 +59,7 @@ app.use(
 app.use(flash());
 app.use(csrfProtection);
 app.use(loadCurrentUser);
+app.use(loadNavigation);
 
 app.use((req, res, next) => {
   res.locals.success_msg = req.flash("success_msg");

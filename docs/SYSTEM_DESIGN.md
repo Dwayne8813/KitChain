@@ -463,7 +463,7 @@ Legacy mapping used during master-data import:
 | CSRF | Token required for all non-safe methods |
 | Malicious uploads | MIME allowlist plus magic-byte validation; 5 MB limit |
 | Private receipt exposure | Stored outside `public/`; served only by protected manager route |
-| Hardcoded secrets | All secrets come from `.env`; production refuses empty `SESSION_SECRET` |
+| Hardcoded secrets | Secrets come from `.env`; the app refuses to start without `SESSION_SECRET` |
 | Injection | Sequelize parameterized queries everywhere |
 | Missing accountability | `audit_logs` for auth, orders, stock, HR, admin, and settings changes |
 
@@ -483,7 +483,7 @@ flowchart LR
     Config --> GCash["GCash defaults"]
 ```
 
-Key variables: `PORT`, `APP_URL`, `DB_HOST`, `DB_PORT`, `DB_NAME`, `DB_USER`, `DB_PASSWORD`, `SESSION_SECRET`, `ADMIN_EMAIL`, `ADMIN_PASSWORD`, SMTP settings, and GCash settings.
+Key variables: `PORT`, `APP_URL`, `DB_HOST`, `DB_PORT`, `DB_NAME`, `DB_USER`, `DB_PASSWORD`, required `SESSION_SECRET`, `ADMIN_EMAIL`, `POS_TAX_RATE`, `APP_TIMEZONE`, SMTP settings, and GCash settings. The first admin password is entered interactively by `npm run seed` or `npm run admin:reset`; it is never stored in `.env`.
 
 This machine's MySQL listens on **3306**, so `.env` and `.env.example` default to that port.
 

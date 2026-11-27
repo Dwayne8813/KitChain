@@ -1,6 +1,9 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import app from "../index.js";
+
+process.env.SESSION_SECRET ||= "test-session-secret-only-for-tests";
+process.env.NODE_ENV = "test";
+const { default: app } = await import("../index.js");
 
 async function withServer(callback) {
   const server = app.listen(0);
@@ -28,8 +31,10 @@ test("public pages render with a session and CSRF token", async () => {
   await withServer(async (baseUrl) => {
     const homeResponse = await fetch(`${baseUrl}/`);
     assert.equal(homeResponse.status, 200);
+    assert.equal(homeResponse.headers.get("x-content-type-options"), "nosniff");
+    assert.equal(homeResponse.headers.get("x-frame-options"), "DENY");
     const homeHtml = await homeResponse.text();
-    assert.match(homeHtml, /Welcome to KitChain/);
+    assert.match(homeHtml, /Good food\. Easy ordering\./);
 
     const cookie = sessionCookie(homeResponse.headers);
     assert.ok(cookie.startsWith("kitchain.sid="), "expected a session cookie");

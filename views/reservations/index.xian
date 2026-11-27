@@ -6,9 +6,8 @@
       <h1 class="text-2xl font-bold tracking-tight text-slate-900">Reservations</h1>
       <p class="mt-1 text-sm text-slate-600">Bookings, table assignments, and status changes.</p>
     </div>
-    <div class="flex flex-wrap gap-3 text-sm">
+    <div class="flex flex-wrap justify-end gap-3 text-sm">
       <a href="/reservations/new" class="rounded-lg border border-slate-300 px-4 py-2 hover:bg-slate-50">New booking</a>
-      {{#if isAdmin}}<a href="/reservations/reports" class="rounded-lg bg-emerald-600 px-4 py-2 text-white hover:bg-emerald-700">Reports</a>{{/if}}
     </div>
   </div>
 

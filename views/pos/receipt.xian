@@ -95,8 +95,6 @@
   {{/if}}
 
   <div class="mt-6 flex flex-wrap gap-4 text-sm">
-    <a class="font-medium text-emerald-700 hover:underline" href="/pos/reports">Sales reports</a>
-    <a class="font-medium text-emerald-700 hover:underline" href="/pos">Back to terminal</a>
   </div>
 </main>
 {{> footer}}

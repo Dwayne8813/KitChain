@@ -6,7 +6,6 @@
       <h1 class="text-2xl font-bold">Receive stock</h1>
       <p class="mt-2 text-sm text-slate-600">Record a purchase delivery and update product cost.</p>
     </div>
-    <a class="text-sm font-medium text-emerald-700 hover:underline" href="/pos">Back to terminal</a>
   </div>
 
   {{> flash}}

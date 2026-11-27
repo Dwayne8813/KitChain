@@ -1,50 +1,68 @@
 {{> head}}
 {{> header}}
-<main class="mx-auto max-w-7xl px-4 py-10">
+<main class="mx-auto max-w-7xl px-4 py-10" data-tax-rate="{{taxRate}}">
   <div class="flex flex-wrap items-center justify-between gap-3">
     <div>
       <h1 class="text-2xl font-bold">Point of Sale</h1>
       <p class="mt-2 text-sm text-slate-600">Add products to the cart, then check out at the counter.</p>
     </div>
-    <nav class="flex flex-wrap gap-3 text-sm font-medium text-emerald-700">
-      <a class="hover:underline" href="/pos/reports">Sales reports</a>
-      {{#if isStaff}}<a class="hover:underline" href="/pos/receive">Receive stock</a>{{/if}}
-      <a class="hover:underline" href="/dashboard">Dashboard</a>
-    </nav>
   </div>
 
   {{> flash}}
 
-  <div class="mt-6 grid gap-6 lg:grid-cols-[minmax(0,1fr)_380px]">
+  <div class="mt-6 grid gap-6 xl:grid-cols-[minmax(0,1fr)_380px]">
     <section>
-      <h2 class="mb-3 text-lg font-semibold">Products</h2>
-      <div class="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
+      <div class="mb-3 flex flex-wrap items-end gap-3">
+        <div class="min-w-52 flex-1">
+          <label class="block text-xs font-medium text-slate-600" for="product-search">Search products</label>
+          <input id="product-search" type="search" class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2" placeholder="Type a product name or SKU">
+        </div>
+        <div class="min-w-44">
+          <label class="block text-xs font-medium text-slate-600" for="category-filter">Category</label>
+          <select id="category-filter" class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2">
+            <option value="">All categories</option>
+            {{#each categories}}<option value="{{id}}">{{name}}</option>{{/each}}
+          </select>
+        </div>
+      </div>
+      <div id="product-grid" class="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
         {{#each products}}
-          <article class="rounded-xl border border-slate-200 bg-white p-4 shadow-sm">
-            <p class="text-xs font-medium uppercase tracking-wide text-emerald-700">{{categoryName}}</p>
-            <h3 class="mt-1 font-semibold text-slate-900">{{name}}</h3>
-            <p class="text-xs text-slate-500">{{sku}}</p>
-            <div class="mt-3 flex items-center justify-between gap-2">
-              <span class="text-lg font-semibold text-slate-900">{{currency price}}</span>
-              <span class="rounded-full px-2 py-0.5 text-xs {{#if inStock}}bg-emerald-50 text-emerald-700{{else}}bg-rose-50 text-rose-700{{/if}}">
-                {{#if inStock}}{{stock}} {{unit}} available{{else}}Out of stock{{/if}}
-              </span>
+          <article class="product-card overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm" data-name="{{name}}" data-sku="{{sku}}" data-category="{{category_id}}">
+            {{#if image_url}}
+              <img class="h-36 w-full object-cover" src="{{image_url}}" alt="{{name}}">
+            {{else}}
+              <div class="grid h-36 place-items-center bg-slate-100 text-sm text-slate-400" aria-hidden="true">No image</div>
+            {{/if}}
+            <div class="p-4">
+              <p class="text-xs font-medium uppercase tracking-wide text-emerald-700">{{categoryName}}</p>
+              <h3 class="mt-1 font-semibold text-slate-900">{{name}}</h3>
+              <p class="text-xs text-slate-500">{{sku}}</p>
+              <div class="mt-3 flex items-center justify-between gap-2">
+                <span class="text-lg font-semibold text-slate-900">{{currency price}}</span>
+                <span class="rounded-full px-2 py-0.5 text-xs {{#if inStock}}bg-emerald-50 text-emerald-700{{else}}bg-rose-50 text-rose-700{{/if}}">
+                  {{#if inStock}}Available · {{stock}} {{unit}}{{else}}Unavailable{{/if}}
+                </span>
+              </div>
+              <button type="button" class="add-product mt-4 w-full rounded-lg bg-emerald-600 px-3 py-2 text-sm font-medium text-white hover:bg-emerald-700 disabled:cursor-not-allowed disabled:bg-slate-300"
+                data-id="{{id}}" data-name="{{name}}" data-price="{{price}}" data-stock="{{stock}}" {{#unless inStock}}disabled aria-disabled="true"{{/unless}}>
+                Add to cart
+              </button>
             </div>
-            <button type="button" class="add-product mt-4 w-full rounded-lg bg-emerald-600 px-3 py-2 text-sm font-medium text-white hover:bg-emerald-700 disabled:cursor-not-allowed disabled:bg-slate-300"
-              data-id="{{id}}" data-name="{{name}}" data-price="{{price}}" data-stock="{{stock}}" {{#unless inStock}}disabled{{/unless}}>
-              Add to cart
-            </button>
           </article>
         {{else}}
           <p class="rounded-xl border border-slate-200 bg-white p-6 text-sm text-slate-600">No products are currently available for sale.</p>
         {{/each}}
       </div>
+      <p id="products-no-match" class="mt-4 hidden rounded-xl border border-slate-200 bg-white p-6 text-sm text-slate-600">No products match your search.</p>
     </section>
 
-    <section class="lg:sticky lg:top-4 lg:self-start">
+    <section class="xl:sticky xl:top-4 xl:self-start">
       <form id="pos-checkout-form" method="post" action="/pos/checkout" class="rounded-xl border border-slate-200 bg-white p-5 shadow-sm">
         <input type="hidden" name="_csrf" value="{{csrfToken}}">
-        <h2 class="text-lg font-semibold">Current sale</h2>
+        <div class="flex items-center justify-between gap-3">
+          <h2 class="text-lg font-semibold">Current sale</h2>
+          <button id="cart-clear" type="button" class="text-sm font-medium text-rose-600 hover:underline">Clear cart</button>
+        </div>
 
         <div id="cart-empty" class="mt-4 rounded-lg border border-dashed border-slate-300 px-4 py-6 text-center text-sm text-slate-500">
           Your cart is empty. Choose a product to get started.
@@ -64,20 +82,31 @@
               <button type="button" class="cart-remove text-xs font-medium text-rose-600 hover:underline">Remove</button>
             </div>
             <div class="mt-2 flex items-center justify-between gap-2">
-              <label class="text-xs text-slate-500">Qty
-                <input type="number" min="1" step="1" value="1" class="cart-qty ml-1 w-20 rounded-md border border-slate-300 px-2 py-1 text-sm">
-              </label>
+              <div class="flex items-center gap-1">
+                <button type="button" class="cart-decrease rounded border border-slate-300 px-2 py-1" aria-label="Decrease quantity">−</button>
+                <input type="number" min="1" step="1" value="1" class="cart-qty w-14 rounded-md border border-slate-300 px-2 py-1 text-center text-sm" aria-label="Quantity">
+                <button type="button" class="cart-increase rounded border border-slate-300 px-2 py-1" aria-label="Increase quantity">+</button>
+              </div>
               <span class="font-semibold text-slate-900 cart-line-total"></span>
             </div>
           </div>
         </template>
 
-        <div class="mt-4 flex items-center justify-between border-t border-slate-200 pt-4">
-          <span class="font-semibold">Total</span>
-          <span id="cart-total" class="text-xl font-bold text-emerald-700">₱0.00</span>
+        <div class="mt-4 space-y-1 border-t border-slate-200 pt-4 text-sm">
+          <div class="flex justify-between"><span>Subtotal</span><span id="cart-subtotal">₱0.00</span></div>
+          <div class="flex justify-between text-slate-600"><span>Tax ({{taxRateLabel}})</span><span id="cart-tax">₱0.00</span></div>
+          <div class="flex justify-between text-slate-600"><span>Discount</span><span id="cart-discount">−₱0.00</span></div>
+          <div class="flex items-center justify-between pt-2 text-base font-bold"><span>Total</span><span id="cart-total" class="text-xl text-emerald-700">₱0.00</span></div>
         </div>
 
         <div class="mt-4 grid gap-3 sm:grid-cols-2">
+          <div class="sm:col-span-2">
+            <label class="block text-xs font-medium text-slate-600" for="customerId">Customer</label>
+            <select class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm" id="customerId" name="customerId">
+              <option value="">Walk-in customer</option>
+              {{#each customers}}<option value="{{id}}">{{name}} · {{phone}}</option>{{/each}}
+            </select>
+          </div>
           <div>
             <label class="block text-xs font-medium text-slate-600" for="customerName">Customer name (optional)</label>
             <input class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm" id="customerName" name="customerName" type="text" maxlength="150" placeholder="Walk-in">
@@ -88,24 +117,32 @@
           </div>
         </div>
 
-        <div class="mt-3 grid gap-3 sm:grid-cols-3">
+        <div class="mt-3 grid gap-3 sm:grid-cols-2">
           <div>
             <label class="block text-xs font-medium text-slate-600" for="paymentMethod">Payment</label>
             <select class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm" id="paymentMethod" name="paymentMethod">
               <option value="cash">Cash</option>
               <option value="card">Card</option>
-              <option value="digital">Digital</option>
+              <option value="digital">Digital wallet</option>
               <option value="gcash">GCash</option>
             </select>
           </div>
           <div>
-            <label class="block text-xs font-medium text-slate-600" for="taxRate">Tax rate (0–1)</label>
-            <input class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm" id="taxRate" name="taxRate" type="number" min="0" max="1" step="0.0001" value="0">
+            <label class="block text-xs font-medium text-slate-600" for="discountType">Discount type</label>
+            <div class="mt-1 flex gap-2">
+              <select id="discountType" name="discountType" class="rounded-lg border border-slate-300 px-2 py-2 text-sm">
+                <option value="amount">₱</option>
+                <option value="percent">%</option>
+              </select>
+              <input class="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm" id="discount" name="discount" type="number" min="0" step="0.01" value="0">
+            </div>
           </div>
-          <div>
-            <label class="block text-xs font-medium text-slate-600" for="discount">Discount (₱)</label>
-            <input class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm" id="discount" name="discount" type="number" min="0" step="0.01" value="0">
-          </div>
+        </div>
+
+        <div id="cash-tendered-wrap" class="mt-3">
+          <label class="block text-xs font-medium text-slate-600" for="cashTendered">Cash tendered</label>
+          <input class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm" id="cashTendered" name="cashTendered" type="number" min="0" step="0.01" inputmode="decimal" required>
+          <p class="mt-1 text-sm text-slate-600">Change due: <span id="change-due" class="font-semibold">₱0.00</span></p>
         </div>
 
         <div class="mt-3">
@@ -120,7 +157,65 @@
       </form>
     </section>
   </div>
+
+  {{#if receipt}}
+    <dialog id="pos-receipt-modal" aria-labelledby="pos-receipt-title" class="m-auto max-h-[90vh] w-[calc(100%-2rem)] max-w-3xl overflow-y-auto rounded-2xl border border-slate-200 bg-slate-50 p-0 shadow-2xl backdrop:bg-slate-950/50">
+      <div class="sticky top-0 z-10 flex items-center justify-between gap-4 border-b border-slate-200 bg-white px-5 py-4 sm:px-6">
+        <div>
+          <h2 id="pos-receipt-title" class="text-xl font-bold">Receipt</h2>
+          <p class="text-sm text-slate-500">{{receipt.order.order_number}}</p>
+        </div>
+        <a href="/pos" class="rounded-lg border border-slate-300 px-3 py-2 text-sm font-medium hover:bg-slate-50">Close</a>
+      </div>
+      <div class="space-y-4 p-4 sm:p-6">
+        {{#with receipt}}{{> pos-receipt-content}}{{/with}}
+        <div class="pos-modal-actions flex flex-wrap justify-end gap-3">
+          <button type="button" class="rounded-lg border border-slate-300 px-4 py-2 text-sm font-medium hover:bg-white" onclick="window.print()">Print</button>
+          <a href="/pos" class="rounded-lg bg-emerald-600 px-4 py-2 text-sm font-semibold text-white hover:bg-emerald-700">New sale</a>
+        </div>
+      </div>
+    </dialog>
+    <script>
+      (function () {
+        var dialog = document.getElementById('pos-receipt-modal');
+        if (!dialog) return;
+        if (typeof dialog.showModal === 'function') dialog.showModal();
+        else dialog.setAttribute('open', '');
+        dialog.addEventListener('close', function () {
+          window.history.replaceState(null, '', '/pos');
+        });
+      })();
+    </script>
+  {{/if}}
 </main>
+
+<style>
+  @media print {
+    @page { size: 80mm auto; margin: 3mm; }
+    body * { visibility: hidden !important; }
+    #pos-receipt-modal, #pos-receipt-modal * { visibility: visible !important; }
+    #pos-receipt-modal {
+      position: absolute !important;
+      inset: 0 auto auto 0 !important;
+      display: block !important;
+      width: 74mm !important;
+      max-width: 74mm !important;
+      max-height: none !important;
+      overflow: visible !important;
+      border: 0 !important;
+      padding: 0 !important;
+      box-shadow: none !important;
+      background: white !important;
+      color: black !important;
+    }
+    #pos-receipt-modal > div:first-child,
+    .pos-modal-actions,
+    #pos-receipt-modal form { display: none !important; }
+    #pos-receipt-modal section { border: 0 !important; padding: 0 !important; box-shadow: none !important; }
+    #pos-receipt-modal table { font-size: 10px !important; }
+    #pos-receipt-modal th, #pos-receipt-modal td { padding: 2mm 1mm !important; }
+  }
+</style>
 
 <script>
   (function () {
@@ -129,23 +224,53 @@
     var empty = document.getElementById('cart-empty');
     var template = document.getElementById('cart-row-template');
     var totalElement = document.getElementById('cart-total');
+    var subtotalElement = document.getElementById('cart-subtotal');
+    var taxElement = document.getElementById('cart-tax');
+    var discountElement = document.getElementById('cart-discount');
     var submitButton = document.getElementById('checkout-submit');
+    var main = document.querySelector('main[data-tax-rate]');
+    var search = document.getElementById('product-search');
+    var category = document.getElementById('category-filter');
+    var noMatch = document.getElementById('products-no-match');
+    var discountType = document.getElementById('discountType');
+    var discountInput = document.getElementById('discount');
+    var paymentMethod = document.getElementById('paymentMethod');
+    var cashWrap = document.getElementById('cash-tendered-wrap');
+    var cashTendered = document.getElementById('cashTendered');
+    var changeDue = document.getElementById('change-due');
     if (!form || !lines || !template || !totalElement) return;
 
-    function money(value) {
-      return '₱' + Number(value || 0).toFixed(2);
+    function cents(value) {
+      var number = Number(value || 0);
+      return Number.isFinite(number) ? Math.round(number * 100) : 0;
+    }
+
+    function money(valueInCents) {
+      return '₱' + (valueInCents / 100).toFixed(2);
     }
 
     function recalculate() {
-      var total = 0;
+      var subtotal = 0;
       var rows = lines.querySelectorAll('[data-cart-row]');
       for (var i = 0; i < rows.length; i += 1) {
         var row = rows[i];
-        total += Number(row.dataset.price) * Number(row.querySelector('.cart-qty').value);
+        subtotal += cents(row.dataset.price) * Number(row.querySelector('.cart-qty').value);
       }
+      var rawDiscount = Number(discountInput.value || 0);
+      var discount = discountType.value === 'percent'
+        ? Math.round(subtotal * Math.min(Math.max(rawDiscount, 0), 100) / 100)
+        : cents(rawDiscount);
+      var taxable = Math.max(0, subtotal - discount);
+      var tax = Math.round(taxable * Number(main.dataset.taxRate || 0));
+      var total = taxable + tax;
+      if (subtotalElement) subtotalElement.textContent = money(subtotal);
+      if (taxElement) taxElement.textContent = money(tax);
+      if (discountElement) discountElement.textContent = '−' + money(discount);
       totalElement.textContent = money(total);
       if (empty) empty.hidden = rows.length > 0;
       if (submitButton) submitButton.disabled = rows.length === 0;
+      var tender = cents(cashTendered.value);
+      if (changeDue) changeDue.textContent = money(Math.max(0, tender - total));
     }
 
     function syncRow(row) {
@@ -157,7 +282,8 @@
       if (Number.isFinite(max) && max > 0 && quantity > max) quantity = max;
       input.value = String(quantity);
       row.querySelector('.cart-quantity').value = String(quantity);
-      row.querySelector('.cart-line-total').textContent = money(Number(row.dataset.price) * quantity);
+      row.querySelector('.cart-line-total').textContent = money(cents(row.dataset.price) * quantity);
+      row.querySelector('.cart-increase').disabled = quantity >= max;
       recalculate();
     }
 
@@ -165,6 +291,7 @@
       var existing = lines.querySelector('[data-product-id="' + product.id + '"]');
       if (existing) {
         var current = existing.querySelector('.cart-qty');
+        if (Number(current.value) >= Number(existing.dataset.max)) return;
         current.value = String(Number(current.value) + 1);
         syncRow(existing);
         return;
@@ -176,20 +303,32 @@
       row.dataset.max = product.stock;
       row.querySelector('.cart-product-id').value = product.id;
       row.querySelector('.cart-name').textContent = product.name;
-      row.querySelector('.cart-price').textContent = money(product.price) + ' each';
+      row.querySelector('.cart-price').textContent = money(cents(product.price)) + ' each';
       lines.appendChild(row);
       syncRow(row);
     }
 
     document.addEventListener('click', function (event) {
-      var button = event.target.closest('.add-product');
+      var button = event.target.closest('.add-product, .cart-remove, .cart-increase, .cart-decrease');
       if (!button || button.disabled) return;
-      addLine({
-        id: button.dataset.id,
-        name: button.dataset.name || 'Product',
-        price: Number(button.dataset.price),
-        stock: Number(button.dataset.stock)
-      });
+      if (button.classList.contains('add-product')) {
+        addLine({
+          id: button.dataset.id,
+          name: button.dataset.name || button.closest('.product-card').dataset.name,
+          price: Number(button.dataset.price),
+          stock: Number(button.dataset.stock)
+        });
+      } else if (button.classList.contains('cart-remove')) {
+        button.closest('[data-cart-row]').remove();
+        recalculate();
+      } else {
+        var row = button.closest('[data-cart-row]');
+        var input = row.querySelector('.cart-qty');
+        input.value = String(Number(input.value) + (button.classList.contains('cart-increase') ? 1 : -1));
+        if (Number(input.value) <= 0) row.remove();
+        else syncRow(row);
+        recalculate();
+      }
     });
 
     lines.addEventListener('input', function (event) {
@@ -197,20 +336,61 @@
       syncRow(event.target.closest('[data-cart-row]'));
     });
 
-    lines.addEventListener('click', function (event) {
-      var button = event.target.closest('.cart-remove');
-      if (!button) return;
-      button.closest('[data-cart-row]').remove();
-      recalculate();
+    document.getElementById('cart-clear').addEventListener('click', function () {
+      if (!lines.children.length || window.confirm('Clear all items from this sale?')) {
+        lines.replaceChildren();
+        recalculate();
+      }
     });
+
+    function filterProducts() {
+      var query = search.value.trim().toLowerCase();
+      var categoryId = category.value;
+      var cards = document.querySelectorAll('.product-card');
+      var shown = 0;
+      cards.forEach(function (card) {
+        var matches = (!query || (card.dataset.name + ' ' + card.dataset.sku).toLowerCase().includes(query))
+          && (!categoryId || card.dataset.category === categoryId);
+        card.hidden = !matches;
+        if (matches) shown += 1;
+      });
+      if (noMatch) noMatch.classList.toggle('hidden', shown > 0 || cards.length === 0);
+    }
+    search.addEventListener('input', filterProducts);
+    category.addEventListener('change', filterProducts);
+    [discountInput, discountType, cashTendered].forEach(function (input) {
+      input.addEventListener('input', recalculate);
+      input.addEventListener('change', recalculate);
+    });
+
+    function syncPaymentMethod() {
+      var isCash = paymentMethod.value === 'cash';
+      cashWrap.hidden = !isCash;
+      cashTendered.required = isCash;
+      if (!isCash) cashTendered.value = '';
+      recalculate();
+    }
+    paymentMethod.addEventListener('change', syncPaymentMethod);
 
     form.addEventListener('submit', function (event) {
       if (!lines.querySelector('[data-cart-row]')) {
         event.preventDefault();
         window.alert('Add at least one item to the cart.');
+        return;
+      }
+      var discount = Number(discountInput.value || 0);
+      if (discountType.value === 'percent' && (discount < 0 || discount > 100)) {
+        event.preventDefault();
+        window.alert('Discount percentage must be between 0 and 100.');
+        return;
+      }
+      if (paymentMethod.value === 'cash' && cents(cashTendered.value) < cents(totalElement.textContent.replace(/[₱,]/g, ''))) {
+        event.preventDefault();
+        window.alert('Cash tendered must cover the sale total.');
       }
     });
 
+    syncPaymentMethod();
     recalculate();
   })();
 </script>

@@ -10,7 +10,10 @@
   },
   "scripts": {
     "start": "node index.js",
+    "xian": "node index.js",
     "dev": "nodemon index.js",
+    "setup:env": "node scripts/setup-env.js",
+    "admin:reset": "node scripts/reset-admin.js",
     "migrate": "node scripts/migrate.js",
     "seed": "node scripts/seed.js",
     "import:master": "node scripts/import-master.js",

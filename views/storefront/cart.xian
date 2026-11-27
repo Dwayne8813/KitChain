@@ -1,14 +1,14 @@
 {{> head}}
 {{> header}}
 <main class="mx-auto max-w-5xl px-4 py-10">
-  {{> flash}}
-  <div class="flex items-center justify-between">
+  <div class="flex flex-wrap items-center justify-between gap-3">
     <h1 class="text-2xl font-bold text-slate-900">Your cart</h1>
     <a href="/menu" class="text-sm text-emerald-700 hover:underline">Continue shopping</a>
   </div>
+  {{> flash}}
 
   {{#if lines.length}}
-    <div class="mt-6 overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm">
+    <div class="mt-6 overflow-x-auto rounded-xl border border-slate-200 bg-white shadow-sm">
       <table class="w-full text-left text-sm">
         <thead class="bg-slate-50 text-xs uppercase tracking-wide text-slate-500">
           <tr>
@@ -23,7 +23,8 @@
           {{#each lines}}
             <tr>
               <td class="px-4 py-4">
-                <p class="font-medium text-slate-900">{{product.name}}</p>
+                <p class="font-medium text-slate-900">{{#if product}}{{product.name}}{{else}}Unavailable item{{/if}}</p>
+                {{#unless available}}<p class="mt-1 text-xs font-medium text-rose-700">Unavailable — remove before checkout</p>{{/unless}}
                 {{#if product.category.name}}<p class="text-xs text-slate-500">{{product.category.name}}</p>{{/if}}
               </td>
               <td class="px-4 py-4">{{currency product.price}}</td>
@@ -50,7 +51,11 @@
     </div>
     <div class="mt-6 flex flex-col items-end gap-3">
       <p class="text-lg font-semibold">Subtotal: <span class="text-emerald-700">{{currency subtotal}}</span></p>
-      <a href="/checkout" class="rounded-lg bg-emerald-600 px-6 py-3 text-white hover:bg-emerald-700">Proceed to checkout</a>
+      {{#if hasUnavailableItems}}
+        <button class="cursor-not-allowed rounded-lg bg-slate-300 px-6 py-3 text-slate-600" type="button" disabled>Remove unavailable items to checkout</button>
+      {{else}}
+        <a href="/checkout" class="rounded-lg bg-emerald-600 px-6 py-3 text-white hover:bg-emerald-700">Proceed to checkout</a>
+      {{/if}}
     </div>
   {{else}}
     <div class="mt-6 rounded-xl border border-slate-200 bg-white px-6 py-12 text-center">

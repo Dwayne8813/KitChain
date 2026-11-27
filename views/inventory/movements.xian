@@ -1,17 +1,13 @@
 {{> head}}
 {{> header}}
-{{> flash}}
 <main class="mx-auto max-w-7xl px-4 py-10">
-  <div class="flex flex-wrap items-start justify-between gap-4">
+  <div class="flex flex-wrap items-center justify-between gap-3">
     <div>
       <h1 class="text-2xl font-bold">Stock movements</h1>
       <p class="mt-2 text-slate-600">Complete stock ledger across purchases, sales, adjustments, waste, voids, and returns.</p>
     </div>
-    <nav class="flex flex-wrap gap-2 text-sm">
-      <a class="rounded-md border border-slate-300 bg-white px-3 py-2 hover:bg-slate-50" href="/inventory">Inventory</a>
-      <a class="rounded-md border border-slate-300 bg-white px-3 py-2 hover:bg-slate-50" href="/inventory/waste">Waste log</a>
-    </nav>
   </div>
+  {{> flash}}
 
   <section class="mt-6 rounded-xl bg-white p-5 shadow-sm">
     <div class="flex flex-wrap items-end justify-between gap-3">

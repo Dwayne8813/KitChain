@@ -8,6 +8,7 @@ export const Category = sequelize.define(
     name: { type: DataTypes.STRING(100), allowNull: false, unique: true },
     description: { type: DataTypes.TEXT, allowNull: true },
     status: { type: DataTypes.ENUM("active", "inactive"), allowNull: false, defaultValue: "active" },
+    is_archived: { type: DataTypes.BOOLEAN, allowNull: false, defaultValue: false },
     archived_at: { type: DataTypes.DATE, allowNull: true }
   },
   { tableName: "categories" }
@@ -33,6 +34,7 @@ export const Product = sequelize.define(
     image_url: { type: DataTypes.STRING(500), allowNull: true },
     availability: { type: DataTypes.BOOLEAN, allowNull: false, defaultValue: true },
     status: { type: DataTypes.ENUM("active", "archived"), allowNull: false, defaultValue: "active" },
+    is_archived: { type: DataTypes.BOOLEAN, allowNull: false, defaultValue: false },
     archived_at: { type: DataTypes.DATE, allowNull: true },
     archived_by: { type: DataTypes.INTEGER, allowNull: true }
   },
@@ -47,7 +49,10 @@ export const Supplier = sequelize.define(
     contact_person: { type: DataTypes.STRING(150), allowNull: true },
     email: { type: DataTypes.STRING(255), allowNull: true },
     phone: { type: DataTypes.STRING(30), allowNull: true },
-    address: { type: DataTypes.STRING(500), allowNull: true }
+    address: { type: DataTypes.STRING(500), allowNull: true },
+    status: { type: DataTypes.ENUM("active", "inactive"), allowNull: false, defaultValue: "active" },
+    is_archived: { type: DataTypes.BOOLEAN, allowNull: false, defaultValue: false },
+    archived_at: { type: DataTypes.DATE, allowNull: true }
   },
   { tableName: "suppliers" }
 );

@@ -1,16 +1,15 @@
 {{> head}}
 {{> header}}
 <main class="mx-auto max-w-7xl px-4 py-10">
-  <div class="flex flex-wrap items-end justify-between gap-4">
+  <div class="flex flex-wrap items-center justify-between gap-3">
     <div>
       <h1 class="text-2xl font-bold">Users</h1>
       <p class="mt-1 text-sm text-slate-500">{{pagination.total}} accounts</p>
     </div>
-    <a class="rounded-lg border border-slate-300 bg-white px-4 py-2 text-sm hover:bg-slate-50" href="/audit">Audit log</a>
   </div>
   {{> flash}}
 
-  <form method="get" action="/admin/users" class="mt-6 grid gap-3 rounded-xl bg-white p-5 shadow-sm sm:grid-cols-4">
+  <form method="get" action="/admin/users" class="mt-6 grid gap-3 rounded-xl bg-white p-5 shadow-sm sm:grid-cols-2 lg:grid-cols-4">
     <div class="sm:col-span-2">
       <label class="block text-xs font-medium text-slate-600" for="q">Name or email</label>
       <input class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm" id="q" name="q" value="{{filters.q}}" placeholder="Search">
@@ -37,15 +36,46 @@
     </div>
   </form>
 
+  <form method="post" action="/admin/users" class="mt-6 grid gap-3 rounded-xl bg-white p-5 shadow-sm sm:grid-cols-2 lg:grid-cols-3 2xl:grid-cols-6">
+    <input type="hidden" name="_csrf" value="{{csrfToken}}">
+    <div>
+      <label class="block text-xs font-medium text-slate-600" for="new-name">Full name</label>
+      <input class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm" id="new-name" name="full_name" required maxlength="150">
+    </div>
+    <div>
+      <label class="block text-xs font-medium text-slate-600" for="new-email">Email</label>
+      <input class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm" id="new-email" name="email" type="email" required maxlength="255">
+    </div>
+    <div>
+      <label class="block text-xs font-medium text-slate-600" for="new-username">Username (optional)</label>
+      <input class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm" id="new-username" name="username" maxlength="50">
+    </div>
+    <div>
+      <label class="block text-xs font-medium text-slate-600" for="new-password">Temporary password</label>
+      <input class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm" id="new-password" name="password" type="password" minlength="12" autocomplete="new-password" required>
+    </div>
+    <div>
+      <label class="block text-xs font-medium text-slate-600" for="new-role">Role</label>
+      <select class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm" id="new-role" name="role">
+        {{#each staffRoles}}<option value="{{this}}" {{#if (eq this "staff")}}selected{{/if}}>{{this}}</option>{{/each}}
+      </select>
+    </div>
+    <div class="flex items-end">
+      <button class="w-full rounded-lg bg-emerald-600 px-4 py-2 text-sm font-semibold text-white hover:bg-emerald-700" type="submit">Create user</button>
+    </div>
+    <p class="text-xs text-slate-500 sm:col-span-6">Passwords must be at least 12 characters. New accounts are verified by an administrator.</p>
+  </form>
+
   <div class="mt-6 overflow-x-auto rounded-xl bg-white shadow-sm">
     <table class="min-w-full text-sm">
       <thead class="bg-slate-50 text-left text-xs uppercase tracking-wide text-slate-500">
         <tr>
           <th class="px-4 py-3">User</th>
-          <th class="px-4 py-3">Phone</th>
+          <th class="px-4 py-3">Profile</th>
           <th class="px-4 py-3">Role</th>
           <th class="px-4 py-3">Status</th>
           <th class="px-4 py-3">Created</th>
+          <th class="px-4 py-3">Actions</th>
         </tr>
       </thead>
       <tbody class="divide-y divide-slate-100">
@@ -55,7 +85,14 @@
               <div class="font-medium">{{user.full_name}}</div>
               <div class="text-xs text-slate-500">{{user.email}}</div>
             </td>
-            <td class="px-4 py-3 text-slate-500">{{#if user.phone}}{{user.phone}}{{else}}—{{/if}}</td>
+            <td class="px-4 py-3">
+              <form method="post" action="/admin/users/{{user.id}}/profile" class="flex min-w-64 flex-col gap-2">
+                <input type="hidden" name="_csrf" value="{{../csrfToken}}">
+                <input class="rounded border border-slate-300 px-2 py-1 text-xs" name="full_name" value="{{user.full_name}}" maxlength="150" required aria-label="Name">
+                <input class="rounded border border-slate-300 px-2 py-1 text-xs" name="phone" value="{{user.phone}}" maxlength="30" aria-label="Phone">
+                <button class="self-start rounded border border-slate-300 px-2 py-1 text-xs hover:bg-slate-50" type="submit">Save profile</button>
+              </form>
+            </td>
             <td class="px-4 py-3">
               <form method="post" action="/admin/users/{{user.id}}/role" class="flex items-center gap-2">
                 <input type="hidden" name="_csrf" value="{{../csrfToken}}">
@@ -78,9 +115,23 @@
               </form>
             </td>
             <td class="whitespace-nowrap px-4 py-3 text-slate-500">{{user.created_at}}</td>
+            <td class="px-4 py-3">
+              <form method="post" action="/admin/users/{{user.id}}/password-reset" onsubmit="return confirm('Email a password reset link to this user?');">
+                <input type="hidden" name="_csrf" value="{{../csrfToken}}">
+                <button class="rounded border border-sky-200 px-2 py-1 text-xs text-sky-700 hover:bg-sky-50" type="submit">Send reset link</button>
+              </form>
+              {{#if user.isSelf}}
+                <span class="text-xs text-slate-400">Current account</span>
+              {{else}}
+                <form method="post" action="/admin/users/{{user.id}}/delete" onsubmit="return confirm('Permanently delete this user? Retained history may prevent deletion.');">
+                  <input type="hidden" name="_csrf" value="{{../csrfToken}}">
+                  <button class="rounded border border-rose-200 px-2 py-1 text-xs text-rose-700 hover:bg-rose-50" type="submit">Delete</button>
+                </form>
+              {{/if}}
+            </td>
           </tr>
         {{else}}
-          <tr><td colspan="5" class="px-4 py-10 text-center text-slate-500">No users match these filters.</td></tr>
+          <tr><td colspan="6" class="px-4 py-10 text-center text-slate-500">No users match these filters.</td></tr>
         {{/each}}
       </tbody>
     </table>

@@ -1,0 +1,69 @@
+{
+	"version": "2.0.0",
+	"tasks": [
+		{
+			"label": "Build KitChain CSS",
+			"type": "shell",
+			"command": "npm.cmd",
+			"args": [
+				"run",
+				"build:css"
+			],
+			"isBackground": false,
+			"problemMatcher": []
+		},
+		{
+			"label": "Check KitChain templates",
+			"type": "shell",
+			"command": "npm.cmd",
+			"args": [
+				"run",
+				"check:templates"
+			],
+			"isBackground": false,
+			"problemMatcher": []
+		},
+		{
+			"label": "Run KitChain tests",
+			"type": "shell",
+			"command": "npm.cmd",
+			"args": [
+				"test"
+			],
+			"isBackground": false,
+			"problemMatcher": []
+		},
+		{
+			"label": "Rebuild KitChain CSS",
+			"type": "shell",
+			"command": "npm.cmd",
+			"args": [
+				"run",
+				"build:css"
+			],
+			"isBackground": false,
+			"problemMatcher": []
+		},
+		{
+			"label": "Final KitChain template check",
+			"type": "shell",
+			"command": "npm.cmd",
+			"args": [
+				"run",
+				"check:templates"
+			],
+			"isBackground": false,
+			"problemMatcher": []
+		},
+		{
+			"label": "Final KitChain test suite",
+			"type": "shell",
+			"command": "npm.cmd",
+			"args": [
+				"test"
+			],
+			"isBackground": false,
+			"problemMatcher": []
+		}
+	]
+}

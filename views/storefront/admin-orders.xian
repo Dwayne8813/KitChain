@@ -37,18 +37,20 @@
         </div>
 
         <div class="mt-4 grid gap-4 lg:grid-cols-[1fr_1fr]">
-          <form method="post" action="/admin/orders/{{id}}/status" class="rounded-lg border border-slate-100 bg-slate-50 p-4">
-            <input type="hidden" name="_csrf" value="{{@root.csrfToken}}">
-            <label class="block text-sm font-medium" for="status-{{id}}">Update status</label>
-            <div class="mt-2 flex flex-wrap gap-2">
-              <select class="flex-1 rounded-lg border border-slate-300 px-3 py-2" id="status-{{id}}" name="status" required>
-                {{#each @root.statuses}}
-                  <option value="{{this}}">{{this}}</option>
-                {{/each}}
-              </select>
-              <button class="rounded-lg bg-emerald-600 px-4 py-2 text-sm text-white hover:bg-emerald-700" type="submit">Save</button>
-            </div>
-          </form>
+          {{#if allowedNextStatuses.length}}
+            <form method="post" action="/admin/orders/{{id}}/status" class="rounded-lg border border-slate-100 bg-slate-50 p-4">
+              <input type="hidden" name="_csrf" value="{{@root.csrfToken}}">
+              <label class="block text-sm font-medium" for="status-{{id}}">Update status</label>
+              <div class="mt-2 flex flex-wrap gap-2">
+                <select class="flex-1 rounded-lg border border-slate-300 px-3 py-2" id="status-{{id}}" name="status" required>
+                  {{#each allowedNextStatuses}}
+                    <option value="{{this}}">{{this}}</option>
+                  {{/each}}
+                </select>
+                <button class="rounded-lg bg-emerald-600 px-4 py-2 text-sm text-white hover:bg-emerald-700" type="submit">Save</button>
+              </div>
+            </form>
+          {{/if}}
 
           <div class="rounded-lg border border-slate-100 bg-slate-50 p-4">
             <p class="text-sm font-medium text-slate-900">Payment</p>
@@ -56,25 +58,44 @@
               <p class="mt-2 text-sm text-slate-600">Method: <span class="capitalize">{{payment.method}}</span> · {{currency payment.amount}}</p>
               <p class="mt-1 text-sm">
                 Status:
-                <span class="rounded-full px-2 py-1 text-xs font-medium {{payment.statusClass}}">{{payment.status}}</span>
+                <span class="rounded-full px-2 py-1 text-xs font-medium {{payment.statusClass}}">{{payment.statusLabel}}</span>
               </p>
               {{#if payment.reference_code}}<p class="mt-1 text-xs text-slate-500">Reference: {{payment.reference_code}}</p>{{/if}}
               {{#if payment.receipt_image}}
                 <p class="mt-2"><a class="text-sm text-emerald-700 hover:underline" href="/admin/payments/{{payment.id}}/receipt" target="_blank" rel="noopener">View receipt</a></p>
               {{/if}}
-              {{#if @root.isManager}}
+              {{#if @root.isAdmin}}
                 <div class="mt-3 flex flex-wrap gap-2">
-                  <form method="post" action="/admin/payments/{{payment.id}}/verify" class="flex items-center gap-2">
-                    <input type="hidden" name="_csrf" value="{{@root.csrfToken}}">
-                    <input class="w-40 rounded-lg border border-slate-300 px-2 py-1 text-xs" name="remarks" placeholder="Remarks (optional)">
-                    <button class="rounded-lg bg-emerald-600 px-3 py-1.5 text-xs text-white hover:bg-emerald-700" type="submit">Verify</button>
-                  </form>
-                  <form method="post" action="/admin/payments/{{payment.id}}/reject" class="flex items-center gap-2">
-                    <input type="hidden" name="_csrf" value="{{@root.csrfToken}}">
-                    <input class="w-40 rounded-lg border border-slate-300 px-2 py-1 text-xs" name="remarks" placeholder="Reason (optional)">
-                    <button class="rounded-lg border border-rose-300 px-3 py-1.5 text-xs text-rose-700 hover:bg-rose-50" type="submit">Reject</button>
-                  </form>
+                  {{#if (eq payment.method "gcash")}}
+                    {{#if (eq payment.status "pending")}}
+                      <form method="post" action="/admin/payments/{{payment.id}}/verify" class="flex items-center gap-2">
+                        <input type="hidden" name="_csrf" value="{{@root.csrfToken}}">
+                        <input class="w-40 rounded-lg border border-slate-300 px-2 py-1 text-xs" name="remarks" placeholder="Remarks (optional)">
+                        <button class="rounded-lg bg-emerald-600 px-3 py-1.5 text-xs text-white hover:bg-emerald-700" type="submit">Verify</button>
+                      </form>
+                      <form method="post" action="/admin/payments/{{payment.id}}/reject" class="flex items-center gap-2">
+                        <input type="hidden" name="_csrf" value="{{@root.csrfToken}}">
+                        <input class="w-40 rounded-lg border border-slate-300 px-2 py-1 text-xs" name="remarks" placeholder="Reason (min 5 characters)" minlength="5" required>
+                        <button class="rounded-lg border border-rose-300 px-3 py-1.5 text-xs text-rose-700 hover:bg-rose-50" type="submit">Reject</button>
+                      </form>
+                    {{/if}}
+                  {{/if}}
+                  {{#if (eq payment.method "cash_on_delivery")}}
+                    {{#if (eq payment.status "pending")}}
+                      <form method="post" action="/admin/payments/{{payment.id}}/collect">
+                        <input type="hidden" name="_csrf" value="{{@root.csrfToken}}">
+                        <button class="rounded-lg border border-sky-300 px-3 py-1.5 text-xs text-sky-800 hover:bg-sky-50" type="submit">Mark cash collected</button>
+                      </form>
+                    {{/if}}
+                  {{/if}}
                 </div>
+              {{/if}}
+              {{#if payment.verificationHistory.length}}
+                <ul class="mt-3 space-y-1 border-t border-slate-200 pt-3 text-xs text-slate-600">
+                  {{#each payment.verificationHistory}}
+                    <li>{{action}} · {{#if changedBy}}{{changedBy.full_name}}{{else}}Admin{{/if}} · {{created_at}}{{#if reason}} — {{reason}}{{/if}}</li>
+                  {{/each}}
+                </ul>
               {{/if}}
             {{else}}
               <p class="mt-2 text-sm text-slate-500">No payment record.</p>

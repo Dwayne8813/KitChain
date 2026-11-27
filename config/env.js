@@ -1,21 +1,57 @@
 import "dotenv/config";
 
 const isProduction = process.env.NODE_ENV === "production";
-const sessionSecret = process.env.SESSION_SECRET || (isProduction ? "" : "kitchain-development-secret-change-me");
+const sessionSecret = process.env.SESSION_SECRET || "";
+const port = Number(process.env.PORT || 3000);
+const rawAppUrl = process.env.APP_URL || `http://localhost:${port}`;
 
-if (!sessionSecret) {
-  throw new Error("SESSION_SECRET must be configured in production.");
+if (sessionSecret.length < 32) {
+  throw new Error("SESSION_SECRET must be configured with at least 32 characters.");
+}
+
+let appUrl;
+try {
+  const parsedAppUrl = new URL(rawAppUrl);
+  if (!["http:", "https:"].includes(parsedAppUrl.protocol) || parsedAppUrl.username || parsedAppUrl.password) {
+    throw new Error();
+  }
+  if (isProduction && parsedAppUrl.protocol !== "https:") {
+    throw new Error("APP_URL must use HTTPS in production.");
+  }
+  appUrl = parsedAppUrl.toString().replace(/\/$/, "");
+} catch (error) {
+  if (error.message === "APP_URL must use HTTPS in production.") throw error;
+  throw new Error("APP_URL must be a valid HTTP(S) URL.");
+}
+
+const taxRate = Number(process.env.POS_TAX_RATE || 0.12);
+if (!Number.isFinite(taxRate) || taxRate < 0 || taxRate > 1) {
+  throw new Error("POS_TAX_RATE must be a number between 0 and 1.");
+}
+
+const onlineTaxRate = Number(process.env.ECOMMERCE_TAX_RATE || process.env.POS_TAX_RATE || 0.12);
+if (!Number.isFinite(onlineTaxRate) || onlineTaxRate < 0 || onlineTaxRate > 1) {
+  throw new Error("ECOMMERCE_TAX_RATE must be a number between 0 and 1.");
+}
+
+function readMoney(name, fallback) {
+  const value = process.env[name] || fallback;
+  if (!/^\d+(?:\.\d{1,2})?$/.test(value)) {
+    throw new Error(`${name} must be a non-negative amount with at most two decimal places.`);
+  }
+  return value.includes(".") ? value.padEnd(value.indexOf(".") + 3, "0") : `${value}.00`;
 }
 
 export const config = Object.freeze({
   nodeEnv: process.env.NODE_ENV || "development",
   isProduction,
-  port: Number(process.env.PORT || 3000),
-  appUrl: process.env.APP_URL || `http://localhost:${process.env.PORT || 3000}`,
+  timezone: process.env.APP_TIMEZONE || "Asia/Manila",
+  port,
+  appUrl,
 
   db: Object.freeze({
     host: process.env.DB_HOST || "localhost",
-    port: Number(process.env.DB_PORT || 3307),
+    port: Number(process.env.DB_PORT || 3306),
     name: process.env.DB_NAME || "KitChain",
     user: process.env.DB_USER || "root",
     password: process.env.DB_PASSWORD || ""
@@ -25,8 +61,14 @@ export const config = Object.freeze({
 
   admin: Object.freeze({
     email: process.env.ADMIN_EMAIL || "admin@kitchain.local",
-    password: process.env.ADMIN_PASSWORD || "change-this-password",
     name: process.env.ADMIN_NAME || "Administrator"
+  }),
+
+  pos: Object.freeze({ taxRate }),
+  ecommerce: Object.freeze({
+    taxRate: onlineTaxRate,
+    deliveryFee: readMoney("DELIVERY_FEE", "0.00"),
+    serviceCharge: readMoney("SERVICE_CHARGE", "0.00")
   }),
 
   mail: Object.freeze({

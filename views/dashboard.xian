@@ -10,24 +10,156 @@
     </div>
   </section>
 
-  <div class="mt-8 grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
-    <a class="card card-hover group p-6" href="/pos">
-      <div class="flex items-start justify-between">
-        <span class="grid h-11 w-11 place-items-center rounded-xl bg-emerald-50 text-xl">🧾</span>
-        <span class="text-slate-300 transition group-hover:translate-x-1 group-hover:text-emerald-600">→</span>
+  {{#if isAdmin}}
+    <section class="mt-8">
+      <h2 class="section-title">Storefront overview</h2>
+      <div class="mt-4 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+        <article class="card p-5"><p class="text-sm text-slate-500">Active / archived products</p><p class="mt-2 text-xl font-bold">{{dashboard.storefront.activeProducts}} / {{dashboard.storefront.archivedProducts}}</p></article>
+        <article class="card p-5"><p class="text-sm text-slate-500">Customers / orders</p><p class="mt-2 text-xl font-bold">{{dashboard.storefront.customers}} / {{dashboard.storefront.orders}}</p></article>
+        <article class="card p-5"><p class="text-sm text-slate-500">Pending orders / payments</p><p class="mt-2 text-xl font-bold">{{dashboard.storefront.pendingOrders}} / {{dashboard.storefront.pendingPayments}}</p></article>
+        <article class="card p-5"><p class="text-sm text-slate-500">Pending catering / delivery</p><p class="mt-2 text-xl font-bold">{{dashboard.storefront.pendingCatering}} / {{dashboard.storefront.pendingDelivery}}</p></article>
       </div>
-      <h2 class="mt-4 font-semibold">Point of Sale</h2>
-      <p class="mt-1 text-sm text-slate-500">Counter checkout and sales reports.</p>
-    </a>
+    </section>
+  {{/if}}
 
-    <a class="card card-hover group p-6" href="/reservations">
-      <div class="flex items-start justify-between">
-        <span class="grid h-11 w-11 place-items-center rounded-xl bg-teal-50 text-xl">🍽️</span>
-        <span class="text-slate-300 transition group-hover:translate-x-1 group-hover:text-emerald-600">→</span>
+  <section class="mt-8">
+    <h2 class="section-title">Today’s sales</h2>
+    <div class="mt-4 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+      <article class="card p-5">
+        <p class="text-sm text-slate-500">Sales</p>
+        <p class="mt-2 text-2xl font-bold text-emerald-700">{{currency dashboard.today.sales}}</p>
+        <p class="mt-1 text-xs text-slate-500">{{dashboard.today.salesChange}} vs yesterday</p>
+      </article>
+      <article class="card p-5">
+        <p class="text-sm text-slate-500">Orders</p>
+        <p class="mt-2 text-2xl font-bold">{{dashboard.today.orders}}</p>
+        <p class="mt-1 text-xs text-slate-500">{{dashboard.today.ordersChange}} vs yesterday</p>
+      </article>
+      <article class="card p-5">
+        <p class="text-sm text-slate-500">Average order value</p>
+        <p class="mt-2 text-2xl font-bold">{{currency dashboard.today.averageOrderValue}}</p>
+        <p class="mt-1 text-xs text-slate-500">{{dashboard.today.averageOrderValueChange}} vs yesterday</p>
+      </article>
+      <article class="card p-5">
+        <p class="text-sm text-slate-500">Catalog</p>
+        <p class="mt-2 text-2xl font-bold">{{dashboard.activeProductCount}} products</p>
+        <p class="mt-1 text-xs text-slate-500">{{dashboard.activeCategoryCount}} active categories</p>
+      </article>
+    </div>
+  </section>
+
+  <div class="mt-6 grid gap-5 lg:grid-cols-2">
+    <section class="card p-5">
+      <h2 class="section-title">Weekly sales</h2>
+      <div class="mt-5 space-y-3">
+        {{#each dashboard.weeklySales}}
+          <div class="grid grid-cols-[2.5rem_1fr_auto] items-center gap-3 text-sm">
+            <span class="text-slate-500">{{label}}</span>
+            <div class="h-3 overflow-hidden rounded-full bg-slate-100">
+              <div class="h-full rounded-full bg-emerald-500" style="width: {{barWidth}}%"></div>
+            </div>
+            <span class="min-w-20 text-right font-medium">{{currency total}}</span>
+          </div>
+        {{/each}}
       </div>
-      <h2 class="mt-4 font-semibold">Reservations</h2>
-      <p class="mt-1 text-sm text-slate-500">Tables, bookings, and occupancy.</p>
-    </a>
+    </section>
+    <section class="card p-5">
+      <h2 class="section-title">Payment methods today</h2>
+      <div class="mt-4 divide-y divide-slate-100">
+        {{#each dashboard.payments}}
+          <div class="flex items-center justify-between gap-4 py-3 text-sm">
+            <div><p class="font-medium capitalize">{{method}}</p><p class="text-xs text-slate-500">{{orderCount}} orders</p></div>
+            <p class="font-semibold">{{currency total}}</p>
+          </div>
+        {{else}}
+          <p class="py-4 text-sm text-slate-500">No payments recorded today.</p>
+        {{/each}}
+      </div>
+    </section>
+  </div>
+
+  <div class="mt-6 grid gap-5 lg:grid-cols-2">
+    <section class="card p-5">
+      <h2 class="section-title">Top-selling items today</h2>
+      <ol class="mt-4 divide-y divide-slate-100">
+        {{#each dashboard.topProducts}}
+          <li class="flex items-center justify-between gap-4 py-3 text-sm">
+            <div><p class="font-medium">{{name}}</p><p class="text-xs text-slate-500">{{quantity}} sold</p></div>
+            <p class="font-semibold">{{currency revenue}}</p>
+          </li>
+        {{else}}
+          <li class="py-4 text-sm text-slate-500">No sales recorded today.</li>
+        {{/each}}
+      </ol>
+    </section>
+    <section class="card p-5">
+      <div class="flex items-center justify-between gap-3">
+        <h2 class="section-title">Low stock</h2>
+        {{#if isManager}}<a class="text-sm font-medium text-emerald-700 hover:underline" href="/inventory">Inventory</a>{{/if}}
+      </div>
+      <ul class="mt-4 divide-y divide-slate-100">
+        {{#each dashboard.lowStock}}
+          <li class="flex items-center justify-between gap-4 py-3 text-sm">
+            <div><p class="font-medium">{{name}}</p><p class="text-xs text-slate-500">{{category.name}}</p></div>
+            <p class="whitespace-nowrap font-semibold text-amber-700">{{stock}} / {{reorder_level}}</p>
+          </li>
+        {{else}}
+          <li class="py-4 text-sm text-slate-500">No low-stock products.</li>
+        {{/each}}
+      </ul>
+    </section>
+  </div>
+
+  <section class="card mt-6 overflow-hidden">
+    <div class="flex items-center justify-between gap-3 p-5">
+      <h2 class="section-title">Latest transactions</h2>
+      {{#if isPosUser}}<a class="text-sm font-medium text-emerald-700 hover:underline" href="/pos/reports">All reports</a>{{/if}}
+    </div>
+    <div class="overflow-x-auto">
+      <table class="w-full min-w-[700px] text-sm">
+        <thead class="bg-slate-50 text-left text-xs uppercase tracking-wide text-slate-500">
+          <tr><th class="px-5 py-3">Date/time</th><th class="px-5 py-3">Invoice</th><th class="px-5 py-3">Cashier</th><th class="px-5 py-3">Payment</th><th class="px-5 py-3 text-right">Total</th><th class="px-5 py-3">Status</th></tr>
+        </thead>
+        <tbody class="divide-y divide-slate-100">
+          {{#each dashboard.latestOrders}}
+            <tr>
+              <td class="whitespace-nowrap px-5 py-3">{{displayCreatedAt}}</td>
+              <td class="px-5 py-3">{{#if @root.isPosUser}}<a class="font-medium text-emerald-700 hover:underline" href="/pos/receipt/{{id}}">{{order_number}}</a>{{else}}{{order_number}}{{/if}}</td>
+              <td class="px-5 py-3">{{cashier.full_name}}</td>
+              <td class="px-5 py-3 capitalize">{{payment.method}}</td>
+              <td class="px-5 py-3 text-right font-semibold">{{currency total_amount}}</td>
+              <td class="px-5 py-3">{{status}}</td>
+            </tr>
+          {{else}}
+            <tr><td class="px-5 py-5 text-center text-slate-500" colspan="6">No transactions yet.</td></tr>
+          {{/each}}
+        </tbody>
+      </table>
+    </div>
+  </section>
+
+  <div class="mt-8 grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
+    {{#if isPosUser}}
+      <a class="card card-hover group p-6" href="/pos">
+        <div class="flex items-start justify-between">
+          <span class="grid h-11 w-11 place-items-center rounded-xl bg-emerald-50 text-xl">🧾</span>
+          <span class="text-slate-300 transition group-hover:translate-x-1 group-hover:text-emerald-600">→</span>
+        </div>
+        <h2 class="mt-4 font-semibold">Point of Sale</h2>
+        <p class="mt-1 text-sm text-slate-500">Counter checkout and sales reports.</p>
+      </a>
+    {{/if}}
+
+    {{#if isStaff}}
+      <a class="card card-hover group p-6" href="/reservations">
+        <div class="flex items-start justify-between">
+          <span class="grid h-11 w-11 place-items-center rounded-xl bg-teal-50 text-xl">🍽️</span>
+          <span class="text-slate-300 transition group-hover:translate-x-1 group-hover:text-emerald-600">→</span>
+        </div>
+        <h2 class="mt-4 font-semibold">Reservations</h2>
+        <p class="mt-1 text-sm text-slate-500">Tables, bookings, and occupancy.</p>
+      </a>
+    {{/if}}
 
     <a class="card card-hover group p-6" href="/menu">
       <div class="flex items-start justify-between">
@@ -38,32 +170,38 @@
       <p class="mt-1 text-sm text-slate-500">Storefront and customer orders.</p>
     </a>
 
-    <a class="card card-hover group p-6" href="/hr/employees">
-      <div class="flex items-start justify-between">
-        <span class="grid h-11 w-11 place-items-center rounded-xl bg-sky-50 text-xl">👥</span>
-        <span class="text-slate-300 transition group-hover:translate-x-1 group-hover:text-emerald-600">→</span>
-      </div>
-      <h2 class="mt-4 font-semibold">Staff &amp; Payroll</h2>
-      <p class="mt-1 text-sm text-slate-500">Employees, attendance, and payroll.</p>
-    </a>
+    {{#if isManager}}
+      <a class="card card-hover group p-6" href="/hr/employees">
+        <div class="flex items-start justify-between">
+          <span class="grid h-11 w-11 place-items-center rounded-xl bg-sky-50 text-xl">👥</span>
+          <span class="text-slate-300 transition group-hover:translate-x-1 group-hover:text-emerald-600">→</span>
+        </div>
+        <h2 class="mt-4 font-semibold">Staff &amp; Payroll</h2>
+        <p class="mt-1 text-sm text-slate-500">Employees, attendance, and payroll.</p>
+      </a>
+    {{/if}}
 
-    <a class="card card-hover group p-6" href="/inventory">
-      <div class="flex items-start justify-between">
-        <span class="grid h-11 w-11 place-items-center rounded-xl bg-rose-50 text-xl">📦</span>
-        <span class="text-slate-300 transition group-hover:translate-x-1 group-hover:text-emerald-600">→</span>
-      </div>
-      <h2 class="mt-4 font-semibold">Inventory</h2>
-      <p class="mt-1 text-sm text-slate-500">Stock, expiry, and waste logs.</p>
-    </a>
+    {{#if isManager}}
+      <a class="card card-hover group p-6" href="/inventory">
+        <div class="flex items-start justify-between">
+          <span class="grid h-11 w-11 place-items-center rounded-xl bg-rose-50 text-xl">📦</span>
+          <span class="text-slate-300 transition group-hover:translate-x-1 group-hover:text-emerald-600">→</span>
+        </div>
+        <h2 class="mt-4 font-semibold">Inventory</h2>
+        <p class="mt-1 text-sm text-slate-500">Stock, expiry, and waste logs.</p>
+      </a>
+    {{/if}}
 
-    <a class="card card-hover group p-6" href="/audit">
-      <div class="flex items-start justify-between">
-        <span class="grid h-11 w-11 place-items-center rounded-xl bg-violet-50 text-xl">🔒</span>
-        <span class="text-slate-300 transition group-hover:translate-x-1 group-hover:text-emerald-600">→</span>
-      </div>
-      <h2 class="mt-4 font-semibold">Audit Log</h2>
-      <p class="mt-1 text-sm text-slate-500">Security and activity history.</p>
-    </a>
+    {{#if isAdmin}}
+      <a class="card card-hover group p-6" href="/audit">
+        <div class="flex items-start justify-between">
+          <span class="grid h-11 w-11 place-items-center rounded-xl bg-violet-50 text-xl">🔒</span>
+          <span class="text-slate-300 transition group-hover:translate-x-1 group-hover:text-emerald-600">→</span>
+        </div>
+        <h2 class="mt-4 font-semibold">Audit Log</h2>
+        <p class="mt-1 text-sm text-slate-500">Security and activity history.</p>
+      </a>
+    {{/if}}
 
     <a class="card card-hover group p-6" href="/notifications">
       <div class="flex items-start justify-between">

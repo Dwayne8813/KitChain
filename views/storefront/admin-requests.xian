@@ -1,0 +1,58 @@
+{{> head}}
+{{> header}}
+<main class="mx-auto max-w-7xl px-4 py-10">
+  {{> flash}}
+  <h1 class="text-2xl font-bold text-slate-900">Catering &amp; delivery requests</h1>
+  <p class="mt-1 text-sm text-slate-500">{{#if isAdmin}}Review and update submitted requests.{{else}}Approved requests for operations.{{/if}}</p>
+  <div class="mt-6 space-y-4">
+    {{#each requests}}
+      <article class="rounded-xl border border-slate-200 bg-white p-5 shadow-sm">
+        <div class="flex flex-wrap items-start justify-between gap-3">
+          <div>
+            <h2 class="text-lg font-semibold">#{{id}} · {{request_type}} · {{customer_name}}</h2>
+            <p class="mt-1 text-sm text-slate-600">{{contact_number}} {{#if email}}· {{email}}{{/if}}</p>
+            <p class="mt-1 text-xs text-slate-500">Submitted {{created_at}}</p>
+          </div>
+          <span class="rounded-full px-2 py-1 text-xs font-medium {{statusClass}}">{{status}}</span>
+        </div>
+        <p class="mt-4 whitespace-pre-line text-sm text-slate-700">{{details}}</p>
+        {{#if special_instructions}}<p class="mt-2 text-sm text-slate-600"><strong>Instructions:</strong> {{special_instructions}}</p>{{/if}}
+        <div class="mt-3 grid gap-2 text-xs text-slate-600 sm:grid-cols-2">
+          {{#if event_date}}<p>Event: {{event_date}} {{event_time}} · {{event_location}}</p>{{/if}}
+          {{#if guest_count}}<p>Guest count: {{guest_count}}</p>{{/if}}
+          {{#if delivery_address}}<p>Delivery: {{delivery_address}}</p>{{/if}}
+          {{#if requested_date}}<p>Requested: {{requested_date}} {{preferred_time}}</p>{{/if}}
+        </div>
+        {{#if isAdmin}}
+          <form class="mt-4 flex flex-wrap items-end gap-2 border-t border-slate-100 pt-4" method="post" action="/admin/requests/{{id}}/status">
+            <input type="hidden" name="_csrf" value="{{@root.csrfToken}}">
+            <label class="text-xs font-medium">Change status
+              <select class="mt-1 rounded-lg border border-slate-300 px-3 py-2" name="status" required>
+                {{#if (eq status "pending")}}
+                  <option value="approved">Approve</option>
+                  <option value="rejected">Reject</option>
+                  <option value="cancelled">Cancel</option>
+                {{else}}
+                  <option value="completed">Complete</option>
+                  <option value="cancelled">Cancel</option>
+                {{/if}}
+              </select>
+            </label>
+            <label class="text-xs font-medium">Reason (required for rejection)
+              <input class="mt-1 w-64 rounded-lg border border-slate-300 px-3 py-2" name="reason" maxlength="1000">
+            </label>
+            <button class="rounded-lg bg-emerald-600 px-4 py-2 text-sm text-white hover:bg-emerald-700" type="submit">Save status</button>
+          </form>
+        {{/if}}
+        {{#if history.length}}
+          <ol class="mt-4 space-y-1 border-t border-slate-100 pt-3 text-xs text-slate-500">
+            {{#each history}}<li>{{status}} · {{created_at}}{{#if reason}} · {{reason}}{{/if}}</li>{{/each}}
+          </ol>
+        {{/if}}
+      </article>
+    {{else}}
+      <p class="rounded-xl border border-slate-200 bg-white p-8 text-center text-slate-600">No service requests found.</p>
+    {{/each}}
+  </div>
+</main>
+{{> footer}}

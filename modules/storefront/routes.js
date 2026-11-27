@@ -4,28 +4,37 @@ import { Op } from "sequelize";
 import { Router } from "express";
 
 import {
+  Cart,
+  CartItem,
   Category,
   Customer,
   Order,
   OrderItem,
   Payment,
+  PaymentVerificationHistory,
   Product,
-  ServiceRequest
+  RequestStatusHistory,
+  ServiceRequest,
+  User,
+  sequelize
 } from "../../models/index.js";
 import { getStorefrontSettings } from "../../models/system.js";
-import { requireAuth, requireManager, requireStaff } from "../../middleware/auth.js";
+import { requireAdmin, requireAuth, requireCustomer, requireStaff } from "../../middleware/auth.js";
 import { asyncRoute } from "../../middleware/error.js";
 import { uploadReceipt } from "../../middleware/upload.js";
-import { RECEIPT_DIR } from "../../config/paths.js";
-import { createOrder, findOrCreateCustomer } from "../../services/checkout.js";
+import { PAYMENT_ASSET_DIR, RECEIPT_DIR } from "../../config/paths.js";
+import { calculateOrderTotals, createOrder } from "../../services/checkout.js";
 import {
   addToCart,
-  clearCart,
   getCart,
   removeFromCart,
   updateCart
 } from "../../services/cart.js";
 import { notifyUser, writeAudit } from "../../utils/audit.js";
+import { config } from "../../config/env.js";
+import { sendMail } from "../../utils/mailer.js";
+import { allowedOrderStatuses, validateOrderTransition } from "../../services/orderLifecycle.js";
+import { applyStockMovement } from "../../services/stock.js";
 
 const router = Router();
 router.use((req, res, next) => {
@@ -43,13 +52,6 @@ const ORDER_STATUSES = [
   "cancelled",
   "rejected"
 ];
-const ALLOWED_TRANSITIONS = {
-  pending: ["approved", "rejected", "cancelled"],
-  approved: ["preparing", "cancelled"],
-  preparing: ["ready"],
-  ready: ["out_for_delivery", "completed"],
-  out_for_delivery: ["completed"]
-};
 const BADGE_CLASSES = {
   pending: "bg-amber-100 text-amber-800",
   approved: "bg-sky-100 text-sky-800",
@@ -81,8 +83,16 @@ function decorate(record, extra = {}) {
 function decorateOrder(order) {
   const view = decorate(order);
   if (view.payment) {
+    const statusLabel = view.payment.status === "verified"
+      ? "Paid"
+      : view.payment.status === "rejected"
+        ? "Rejected"
+        : view.payment.method === "cash_on_delivery"
+          ? "Due on delivery"
+          : "Pending verification";
     view.payment = {
       ...view.payment,
+      statusLabel,
       statusClass: BADGE_CLASSES[view.payment.status] || BADGE_CLASSES.default
     };
   }
@@ -126,25 +136,113 @@ function forbidden(res) {
 }
 
 async function cartView(req) {
-  const lines = (await getCart(req)).map((line) => ({
+  const lines = (await getCart(req.user.id)).map((line) => ({
     ...line,
-    lineTotal: Number(line.product.price) * line.quantity
+    lineTotal: line.product ? multiplyMoney(line.product.price, line.quantity) : "0.00"
   }));
-  const subtotal = lines.reduce((total, line) => total + line.lineTotal, 0);
-  return { lines, subtotal, cartCount: lines.length };
+  const subtotalCents = lines.reduce((total, line) => total + moneyToCents(line.lineTotal), 0n);
+  const subtotal = centsToMoney(subtotalCents);
+  return {
+    lines,
+    subtotal,
+    cartCount: lines.reduce((total, line) => total + line.quantity, 0),
+    hasUnavailableItems: lines.some((line) => !line.available)
+  };
 }
 
-async function linkCustomerIfNeeded(customer, userId) {
-  if (userId && !customer.user_id) await customer.update({ user_id: userId });
+async function customerForUser({ userId, name, phone, email, transaction }) {
+  let customer = await Customer.findOne({
+    where: { user_id: userId },
+    transaction,
+    lock: transaction.LOCK.UPDATE
+  });
+  if (customer) {
+    const phoneOwner = await Customer.findOne({
+      where: { phone },
+      transaction,
+      lock: transaction.LOCK.UPDATE
+    });
+    if (phoneOwner && phoneOwner.id !== customer.id) {
+      throw new Error("That contact number is associated with another account.");
+    }
+    if (customer.status !== "active" || customer.is_archived) {
+      throw new Error("That customer account is not available.");
+    }
+    await customer.update({ name, phone, email }, { transaction });
+    return customer;
+  }
+
+  customer = await Customer.findOne({ where: { phone }, transaction, lock: transaction.LOCK.UPDATE });
+  if (customer?.user_id && customer.user_id !== userId) {
+    throw new Error("That contact number is associated with another account.");
+  }
+  if (!customer) {
+    return Customer.create({ name, phone, email, user_id: userId }, { transaction });
+  }
+  if (customer.status !== "active" || customer.is_archived) {
+    throw new Error("That customer account is not available.");
+  }
+  await customer.update({ name, email, user_id: userId }, { transaction });
   return customer;
+}
+
+function moneyToCents(value) {
+  const match = /^(\d+)(?:\.(\d{1,2}))?$/.exec(String(value ?? "").trim());
+  if (!match) throw new Error("Invalid product price.");
+  return BigInt(match[1]) * 100n + BigInt((match[2] || "").padEnd(2, "0") || "0");
+}
+
+function centsToMoney(value) {
+  return `${value / 100n}.${String(value % 100n).padStart(2, "0")}`;
+}
+
+function multiplyMoney(value, quantity) {
+  return centsToMoney(moneyToCents(value) * BigInt(quantity));
+}
+
+function requireStoreCustomer(req, res, next) {
+  if (!req.session?.userId) {
+    const productId = parseId(req.body?.productId);
+    req.session.returnTo = productId ? `/menu/${productId}` : req.originalUrl;
+    return res.redirect("/login");
+  }
+  return requireCustomer[1](req, res, next);
+}
+
+function escapeHtml(value) {
+  return String(value).replace(/[&<>"']/g, (character) => ({
+    "&": "&amp;",
+    "<": "&lt;",
+    ">": "&gt;",
+    "\"": "&quot;",
+    "'": "&#39;"
+  })[character]);
+}
+
+async function restoreOrderStock(order, userId, transaction) {
+  const items = await OrderItem.findAll({ where: { order_id: order.id }, transaction });
+  for (const item of items) {
+    if (!item.product_id) continue;
+    await applyStockMovement({
+      productId: item.product_id,
+      movementType: "return",
+      quantity: item.quantity,
+      unitCost: null,
+      referenceType: "Order",
+      referenceId: order.id,
+      performedBy: userId,
+      note: `Stock restored after order ${order.order_number} was ${order.status}.`,
+      transaction
+    });
+  }
 }
 
 async function discardReceipt(req) {
   if (!req.file?.path) return;
   try {
     await unlink(req.file.path);
-  } catch {
-    /* ignore cleanup errors */
+  } catch (error) {
+    if (error.code !== "ENOENT") console.error("[upload] Could not remove payment receipt:", error.message);
   }
 }
 
@@ -153,6 +251,21 @@ async function checkoutFail(req, res, message) {
   req.flash("error_msg", message);
   return res.redirect("/checkout");
 }
+
+router.get(
+  "/payment-assets/gcash-qr",
+  requireAuth,
+  asyncRoute(async (_req, res) => {
+    const settings = await getStorefrontSettings();
+    const filename = path.basename(settings.gcash_qr_image || "");
+    if (!filename || filename !== settings.gcash_qr_image || filename.includes("..")) {
+      return notFound(res, "The GCash QR image is not configured.");
+    }
+    return res.sendFile(path.join(PAYMENT_ASSET_DIR, filename), {
+      headers: { "Cache-Control": "private, no-store", "X-Content-Type-Options": "nosniff" }
+    });
+  })
+);
 
 /* ------------------------------- Menu ---------------------------------- */
 
@@ -168,7 +281,7 @@ router.get(
 
     const categoryId = parseId(req.query.category);
     const query = clean(req.query.q, 100);
-    const where = { status: "active", availability: true };
+    const where = { status: "active", availability: true, is_archived: false, stock: { [Op.gt]: 0 } };
     if (hiddenIds.size > 0) where.id = { [Op.notIn]: [...hiddenIds] };
     if (categoryId) where.category_id = categoryId;
     if (query) {
@@ -178,10 +291,16 @@ router.get(
     const [foundProducts, foundCategories] = await Promise.all([
       Product.findAll({
         where,
-        include: [{ model: Category, as: "category", attributes: ["id", "name"], required: false }],
+        include: [{
+          model: Category,
+          as: "category",
+          attributes: ["id", "name"],
+          where: { status: "active", is_archived: false },
+          required: true
+        }],
         order: [["name", "ASC"]]
       }),
-      Category.findAll({ where: { status: "active" }, order: [["name", "ASC"]] })
+      Category.findAll({ where: { status: "active", is_archived: false }, order: [["name", "ASC"]] })
     ]);
 
     const products = foundProducts
@@ -190,10 +309,12 @@ router.get(
         return { ...plain, isFeatured: featuredIds.has(product.id) };
       })
       .sort((a, b) => Number(b.isFeatured) - Number(a.isFeatured) || a.name.localeCompare(b.name));
-    const categories = foundCategories.map((category) => ({
-      ...category.get({ plain: true }),
-      isFeatured: featuredCategoryIds.has(category.id)
-    }));
+    const categories = foundCategories
+      .map((category) => ({
+        ...category.get({ plain: true }),
+        isFeatured: featuredCategoryIds.has(category.id)
+      }))
+      .sort((a, b) => Number(b.isFeatured) - Number(a.isFeatured) || a.name.localeCompare(b.name));
 
     res.render("storefront/menu", {
       title: "Menu | KitChain",
@@ -202,7 +323,32 @@ router.get(
       categories,
       selectedCategory: categoryId,
       query,
-      cartCount: Object.keys(req.session?.cart || {}).length
+      cartCount: req.user?.role === "customer" ? (await getCart(req.user.id)).reduce((count, item) => count + item.quantity, 0) : 0
+    });
+  })
+);
+
+router.get(
+  "/menu/:id",
+  asyncRoute(async (req, res) => {
+    const id = parseId(req.params.id);
+    const settings = await getStorefrontSettings();
+    const hiddenIds = settings.hidden_product_ids.map(Number);
+    const product = id && !hiddenIds.includes(id)
+      ? await Product.findOne({
+          where: { id, status: "active", availability: true, is_archived: false, stock: { [Op.gt]: 0 } },
+          include: [{
+            model: Category,
+            as: "category",
+            where: { status: "active", is_archived: false },
+            required: true
+          }]
+        })
+      : null;
+    if (!product) return notFound(res, "That menu item is unavailable.");
+    return res.render("storefront/product", {
+      title: `${product.name} | KitChain`,
+      product: product.get({ plain: true })
     });
   })
 );
@@ -211,6 +357,7 @@ router.get(
 
 router.get(
   "/cart",
+  requireStoreCustomer,
   asyncRoute(async (req, res) => {
     const view = await cartView(req);
     res.render("storefront/cart", { title: "Your cart | KitChain", ...view });
@@ -219,11 +366,12 @@ router.get(
 
 router.post(
   "/cart/add",
+  requireStoreCustomer,
   asyncRoute(async (req, res) => {
     try {
-      await addToCart(req, req.body.productId, req.body.quantity ?? 1);
+      await addToCart(req.user.id, req.body.productId, req.body.quantity ?? 1);
       req.flash("success_msg", "Added to your cart.");
-      return res.redirect("/menu");
+      return res.redirect(`/menu/${parseId(req.body.productId) || ""}`);
     } catch (error) {
       return fail(req, res, error, "/menu");
     }
@@ -232,9 +380,10 @@ router.post(
 
 router.post(
   "/cart/update",
+  requireStoreCustomer,
   asyncRoute(async (req, res) => {
     try {
-      await updateCart(req, req.body.productId, req.body.quantity);
+      await updateCart(req.user.id, req.body.productId, req.body.quantity);
       req.flash("success_msg", "Cart updated.");
       return res.redirect("/cart");
     } catch (error) {
@@ -245,9 +394,10 @@ router.post(
 
 router.post(
   "/cart/remove",
+  requireStoreCustomer,
   asyncRoute(async (req, res) => {
     try {
-      await removeFromCart(req, req.body.productId);
+      await removeFromCart(req.user.id, req.body.productId);
       req.flash("success_msg", "Item removed from your cart.");
       return res.redirect("/cart");
     } catch (error) {
@@ -260,27 +410,43 @@ router.post(
 
 router.get(
   "/checkout",
+  requireStoreCustomer,
   asyncRoute(async (req, res) => {
     const view = await cartView(req);
     if (view.lines.length === 0) {
       req.flash("error_msg", "Your cart is empty.");
       return res.redirect("/cart");
     }
+    if (view.hasUnavailableItems) {
+      req.flash("error_msg", "Remove unavailable items from your cart before checkout.");
+      return res.redirect("/cart");
+    }
+    if (!req.user.email_verified_at) {
+      req.flash("error_msg", "Verify your email address before checkout.");
+      return res.redirect("/account");
+    }
     const [customer, storeSettings] = await Promise.all([
-      req.user?.id ? Customer.findOne({ where: { user_id: req.user.id } }) : Promise.resolve(null),
+      Customer.findOne({ where: { user_id: req.user.id } }),
       getStorefrontSettings()
     ]);
+    const estimatedTotals = calculateOrderTotals(
+      view.lines.map((line) => ({ unitPrice: line.product.price, quantity: line.quantity })),
+      { taxRate: config.ecommerce.taxRate, serviceCharge: config.ecommerce.serviceCharge }
+    );
     return res.render("storefront/checkout", {
       title: "Checkout | KitChain",
       ...view,
       customer,
-      storeSettings
+      storeSettings,
+      estimatedTotals,
+      deliveryFee: config.ecommerce.deliveryFee
     });
   })
 );
 
 router.post(
   "/checkout",
+  requireStoreCustomer,
   uploadReceipt,
   asyncRoute(async (req, res) => {
     const view = await cartView(req);
@@ -292,7 +458,6 @@ router.post(
 
     const name = clean(req.body.name, 150);
     const phone = clean(req.body.phone, 30);
-    const email = clean(req.body.email, 255).toLowerCase();
     const orderType = clean(req.body.orderType, 20);
     const paymentMethod = clean(req.body.paymentMethod, 30);
     const termsAccepted = ["on", "1", "true"].includes(String(req.body.terms || "").toLowerCase());
@@ -303,71 +468,111 @@ router.post(
     if (!termsAccepted) {
       return checkoutFail(req, res, "Please accept the terms before placing your order.");
     }
-    if (!name || !phone) return checkoutFail(req, res, "Please enter your name and phone number.");
-    if (email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
-      return checkoutFail(req, res, "Please enter a valid email address.");
+    if (!name || !phone || !/^[+0-9][0-9()+\-\s]{6,29}$/.test(phone)) {
+      return checkoutFail(req, res, "Please enter your name and a valid contact number.");
     }
     if (!["pickup", "delivery"].includes(orderType)) {
       return checkoutFail(req, res, "Please choose pickup or delivery.");
     }
-    if (!["cash", "gcash", "cash_on_delivery"].includes(paymentMethod)) {
+    if (!["gcash", "cash_on_delivery"].includes(paymentMethod)) {
       return checkoutFail(req, res, "Please choose a valid payment method.");
     }
-    if (orderType === "delivery" && !deliveryAddress) {
-      return checkoutFail(req, res, "Please enter a delivery address.");
+    if (orderType === "delivery" && deliveryAddress.length < 8) {
+      return checkoutFail(req, res, "Please enter a delivery address of at least 8 characters.");
     }
-    if (paymentMethod === "gcash" && !req.file) {
-      return checkoutFail(req, res, "Please upload your GCash payment receipt.");
+    if (view.hasUnavailableItems) {
+      return checkoutFail(req, res, "Remove unavailable items from your cart before checkout.");
     }
-    if (referenceCode && (await Payment.findOne({ where: { reference_code: referenceCode } }))) {
-      return checkoutFail(req, res, "That reference code is already in use. Please use a different one.");
+    if (paymentMethod === "gcash" && !referenceCode) {
+      return checkoutFail(req, res, "Enter the GCash payment reference number.");
     }
 
+    let order;
     try {
-      const customer = await linkCustomerIfNeeded(
-        await findOrCreateCustomer({
+      ({ order } = await sequelize.transaction(async (transaction) => {
+        const user = await User.findByPk(req.user.id, { transaction, lock: transaction.LOCK.UPDATE });
+        if (!user || user.status !== "active" || !user.email_verified_at) {
+          throw new Error("Verify your email address before checkout.");
+        }
+        const cart = await Cart.findOne({
+          where: { user_id: user.id, status: "active" },
+          transaction,
+          lock: transaction.LOCK.UPDATE
+        });
+        if (!cart) throw new Error("Your cart is empty.");
+        const cartItems = await CartItem.findAll({
+          where: { cart_id: cart.id },
+          transaction,
+          lock: transaction.LOCK.UPDATE
+        });
+        if (cartItems.length === 0) throw new Error("Your cart is empty.");
+
+        const customer = await customerForUser({
           name,
           phone,
-          email: email || null,
-          userId: req.user?.id || null
-        }),
-        req.user?.id || null
-      );
-      const { order } = await createOrder({
-        items: view.lines.map((line) => ({ productId: line.productId, quantity: line.quantity })),
-        customerId: customer.id,
-        cashierId: null,
-        channel: orderType === "delivery" ? "delivery" : "online",
-        orderType,
-        paymentMethod,
-        taxRate: 0,
-        discount: 0,
-        notes: notes || null,
-        deliveryAddress: orderType === "delivery" ? deliveryAddress : null,
-        contactNumber: orderType === "delivery" ? phone : null,
-        termsAccepted: true,
-        initialStatus: "pending",
-        performedBy: req.user?.id || null,
-        req
-      });
+          email: user.email,
+          userId: user.id,
+          transaction
+        });
 
-      if (req.file || referenceCode) {
-        const payment = await Payment.findOne({ where: { order_id: order.id } });
-        if (payment) {
-          await payment.update({
-            receipt_image: req.file ? req.file.filename : payment.receipt_image,
-            reference_code: referenceCode || null
-          });
+        const result = await createOrder({
+          items: cartItems.map((item) => ({ productId: item.product_id, quantity: item.quantity })),
+          customerId: customer.id,
+          cashierId: null,
+          channel: orderType === "delivery" ? "delivery" : "online",
+          orderType,
+          paymentMethod,
+          taxRate: config.ecommerce.taxRate,
+          deliveryFee: orderType === "delivery" ? config.ecommerce.deliveryFee : "0.00",
+          serviceCharge: config.ecommerce.serviceCharge,
+          discount: 0,
+          notes: notes || null,
+          deliveryAddress: orderType === "delivery" ? deliveryAddress : null,
+          contactNumber: phone,
+          termsAccepted: true,
+          initialStatus: "pending",
+          performedBy: user.id,
+          req,
+          existingTransaction: transaction,
+          requireActiveCategory: true
+        });
+        if (paymentMethod === "gcash") {
+          await result.payment.update({
+            reference_code: referenceCode,
+            receipt_image: req.file?.filename || null
+          }, { transaction });
         }
-      }
-
-      await clearCart(req);
-      req.flash("success_msg", `Order ${order.order_number} was placed successfully.`);
-      return res.redirect(`/orders/${order.id}`);
+        await cart.update({ status: "closed", active_user_id: null }, { transaction });
+        await Cart.create({ user_id: user.id, status: "active", active_user_id: user.id }, { transaction });
+        return result;
+      }));
     } catch (error) {
       await discardReceipt(req);
       return fail(req, res, error, "/checkout");
     }
+
+    if (paymentMethod !== "gcash") await discardReceipt(req);
+    let mailSent = false;
+    try {
+      const purchasedItems = await OrderItem.findAll({ where: { order_id: order.id }, order: [["id", "ASC"]] });
+      const mailItems = purchasedItems.map((item) =>
+        `<li>${escapeHtml(item.product_name)} × ${item.quantity} — ₱${escapeHtml(item.subtotal)}</li>`
+      ).join("");
+      mailSent = await sendMail({
+        to: req.user.email,
+        subject: `KitChain order ${order.order_number} received`,
+        text: `Your order ${order.order_number} was received. Subtotal: ₱${order.subtotal}; tax: ₱${order.tax}; delivery fee: ₱${order.delivery_fee}; service charge: ₱${order.service_charge}; total: ₱${order.total_amount}.`,
+        html: `<p>Your order <strong>${escapeHtml(order.order_number)}</strong> was received.</p><ul>${mailItems}</ul><p>Subtotal: ₱${escapeHtml(order.subtotal)}<br>Tax: ₱${escapeHtml(order.tax)}<br>Delivery fee: ₱${escapeHtml(order.delivery_fee)}<br>Service charge: ₱${escapeHtml(order.service_charge)}<br><strong>Total: ₱${escapeHtml(order.total_amount)}</strong></p>`
+      });
+    } catch (error) {
+      console.error("[mail] Order confirmation preparation failed:", error.message);
+    }
+    if (mailSent) {
+      req.flash("success_msg", `Order ${order.order_number} was placed successfully.`);
+    } else {
+      req.flash("error_msg", `Order ${order.order_number} was placed, but the confirmation email could not be sent.`);
+    }
+    return res.redirect(`/orders/${order.id}`);
   })
 );
 
@@ -375,7 +580,7 @@ router.post(
 
 router.get(
   "/orders",
-  requireAuth,
+  requireCustomer,
   asyncRoute(async (req, res) => {
     const customer = await Customer.findOne({ where: { user_id: req.user.id } });
     const [foundOrders, foundRequests] = customer
@@ -418,82 +623,123 @@ router.get(
     if (!isStaff && order.customer?.user_id !== req.user.id) return forbidden(res);
 
     const view = decorate(order, { items: (order.items || []).map((item) => item.get({ plain: true })) });
-    return res.render("storefront/order", { title: `Order ${order.order_number} | KitChain`, order: view, isStaff });
+    return res.render("storefront/order", {
+      title: `Order ${order.order_number} | KitChain`,
+      order: view,
+      isStaff,
+      canCancel: req.user.role === "customer" && order.status === "pending"
+    });
   })
 );
 
 /* ---------------------------- Service requests -------------------------- */
 
-router.get("/requests/new", (req, res) => {
-  res.render("storefront/request-form", {
-    title: "Request catering or delivery | KitChain",
-    requestType: ["catering", "delivery"].includes(clean(req.query.type, 20)) ? clean(req.query.type, 20) : "catering",
-    customer: null
-  });
-});
+router.get(
+  "/requests/new",
+  requireStoreCustomer,
+  asyncRoute(async (req, res) => {
+    const customer = await Customer.findOne({ where: { user_id: req.user.id } });
+    res.render("storefront/request-form", {
+      title: "Request catering or delivery | KitChain",
+      requestType: ["catering", "delivery"].includes(clean(req.query.type, 20)) ? clean(req.query.type, 20) : "catering",
+      customer: customer || { name: req.user.full_name, phone: req.user.phone, email: req.user.email }
+    });
+  })
+);
 
 router.post(
   "/requests",
+  requireStoreCustomer,
   asyncRoute(async (req, res) => {
     const requestType = clean(req.body.requestType, 20);
     const name = clean(req.body.customerName, 150);
     const phone = clean(req.body.contactNumber, 30);
-    const email = clean(req.body.email, 255).toLowerCase();
+    const email = clean(req.body.email, 255).toLowerCase() || req.user.email;
     const details = clean(req.body.details, 2000);
     const guestCount = parseId(req.body.guestCount);
+    const eventDate = clean(req.body.eventDate, 10);
+    const eventTime = clean(req.body.eventTime, 5);
+    const eventLocation = clean(req.body.eventLocation, 500);
+    const deliveryAddress = clean(req.body.deliveryAddress, 500);
+    const requestedDate = clean(req.body.requestedDate, 10);
+    const preferredTime = clean(req.body.preferredTime, 5);
 
     if (!["catering", "delivery"].includes(requestType)) {
       req.flash("error_msg", "Please choose catering or delivery.");
       return res.redirect("/requests/new");
     }
-    if (!name || !phone || !details) {
-      req.flash("error_msg", "Please enter your name, phone number, and request details.");
+    if (!name || !/^[+0-9][0-9()+\-\s]{6,29}$/.test(phone) || !details) {
+      req.flash("error_msg", "Please enter your name, a valid contact number, and request details.");
       return res.redirect("/requests/new");
     }
     if (email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
       req.flash("error_msg", "Please enter a valid email address.");
       return res.redirect("/requests/new");
     }
+    if (requestType === "catering" &&
+        (!Number.isInteger(guestCount) || guestCount < 1 || guestCount > 10000 ||
+         !/^\d{4}-\d{2}-\d{2}$/.test(eventDate) || !/^\d{2}:\d{2}$/.test(eventTime) || !eventLocation)) {
+      req.flash("error_msg", "Catering requests need an event date, time, location, and guest count from 1 to 10,000.");
+      return res.redirect("/requests/new");
+    }
+    if (requestType === "delivery" &&
+        (deliveryAddress.length < 8 || !/^\d{4}-\d{2}-\d{2}$/.test(requestedDate) || !/^\d{2}:\d{2}$/.test(preferredTime))) {
+      req.flash("error_msg", "Delivery requests need an address of at least 8 characters, date, and preferred time.");
+      return res.redirect("/requests/new");
+    }
 
     try {
-      const customer = await linkCustomerIfNeeded(
-        await findOrCreateCustomer({
+      const serviceRequest = await sequelize.transaction(async (transaction) => {
+        const customer = await customerForUser({
           name,
           phone,
-          email: email || null,
-          userId: req.user?.id || null
-        }),
-        req.user?.id || null
-      );
-      const serviceRequest = await ServiceRequest.create({
-        customer_id: customer.id,
-        request_type: requestType,
-        customer_name: name,
-        contact_number: phone,
-        email: email || null,
-        event_date: requestType === "catering" && clean(req.body.eventDate, 10) ? clean(req.body.eventDate, 10) : null,
-        event_time: requestType === "catering" && clean(req.body.eventTime, 5) ? clean(req.body.eventTime, 5) : null,
-        event_location:
-          requestType === "catering" ? clean(req.body.eventLocation, 500) || null : null,
-        guest_count: requestType === "catering" ? guestCount : null,
-        delivery_address:
-          requestType === "delivery" ? clean(req.body.deliveryAddress, 500) || null : null,
-        requested_date: requestType === "delivery" && clean(req.body.requestedDate, 10) ? clean(req.body.requestedDate, 10) : null,
-        preferred_time: requestType === "delivery" && clean(req.body.preferredTime, 5) ? clean(req.body.preferredTime, 5) : null,
-        details,
-        special_instructions: clean(req.body.specialInstructions, 1000) || null,
-        status: "pending"
-      });
-      await writeAudit({
-        req,
-        userId: req.user?.id || null,
-        action: "SERVICE_REQUEST_CREATED",
-        entityType: "ServiceRequest",
-        entityId: serviceRequest.id,
-        details: { request_type: requestType, customer_name: name }
+          email,
+          userId: req.user.id,
+          transaction
+        });
+        const created = await ServiceRequest.create({
+          customer_id: customer.id,
+          request_type: requestType,
+          customer_name: name,
+          contact_number: phone,
+          email,
+          event_date: requestType === "catering" ? eventDate : null,
+          event_time: requestType === "catering" ? eventTime : null,
+          event_location: requestType === "catering" ? eventLocation : null,
+          guest_count: requestType === "catering" ? guestCount : null,
+          delivery_address: requestType === "delivery" ? deliveryAddress : null,
+          requested_date: requestType === "delivery" ? requestedDate : null,
+          preferred_time: requestType === "delivery" ? preferredTime : null,
+          details,
+          special_instructions: clean(req.body.specialInstructions, 1000) || null,
+          status: "pending"
+        }, { transaction });
+        await RequestStatusHistory.create({
+          service_request_id: created.id,
+          previous_status: null,
+          status: "pending",
+          changed_by: req.user.id
+        }, { transaction });
+        await writeAudit({
+          req,
+          userId: req.user.id,
+          action: "SERVICE_REQUEST_CREATED",
+          entityType: "ServiceRequest",
+          entityId: created.id,
+          details: { request_type: requestType },
+          transaction
+        });
+        await notifyUser(
+          req.user.id,
+          "Request received",
+          `Your ${requestType} request was received.`,
+          "/requests",
+          transaction
+        );
+        return created;
       });
       req.flash("success_msg", "Your request has been submitted. We will contact you soon.");
-      return res.redirect("/requests/new");
+      return res.redirect("/requests");
     } catch (error) {
       return fail(req, res, error, "/requests/new");
     }
@@ -502,16 +748,161 @@ router.post(
 
 router.get(
   "/requests",
-  requireAuth,
+  requireStoreCustomer,
   asyncRoute(async (req, res) => {
     const customer = await Customer.findOne({ where: { user_id: req.user.id } });
     const requests = customer
-      ? await ServiceRequest.findAll({ where: { customer_id: customer.id }, order: [["created_at", "DESC"]] })
+      ? await ServiceRequest.findAll({
+          where: { customer_id: customer.id },
+          include: [{ model: RequestStatusHistory, as: "history", separate: true, order: [["created_at", "ASC"]] }],
+          order: [["created_at", "DESC"]]
+        })
       : [];
     res.render("storefront/requests", {
       title: "My requests | KitChain",
       requests: requests.map((request) => decorate(request))
     });
+  })
+);
+
+router.post(
+  "/requests/:id/cancel",
+  requireStoreCustomer,
+  asyncRoute(async (req, res) => {
+    try {
+      await sequelize.transaction(async (transaction) => {
+        const customer = await Customer.findOne({
+          where: { user_id: req.user.id },
+          transaction,
+          lock: transaction.LOCK.UPDATE
+        });
+        const id = parseId(req.params.id);
+        const request = id && customer
+          ? await ServiceRequest.findOne({
+              where: { id, customer_id: customer.id },
+              transaction,
+              lock: transaction.LOCK.UPDATE
+            })
+          : null;
+        if (!request) throw new Error("That request could not be found.");
+        if (request.status !== "pending") throw new Error("Only pending requests can be cancelled.");
+        await request.update({ status: "cancelled" }, { transaction });
+        await RequestStatusHistory.create({
+          service_request_id: request.id,
+          previous_status: "pending",
+          status: "cancelled",
+          changed_by: req.user.id
+        }, { transaction });
+        await writeAudit({
+          req,
+          userId: req.user.id,
+          action: "SERVICE_REQUEST_CANCELLED",
+          entityType: "ServiceRequest",
+          entityId: request.id,
+          transaction
+        });
+        await notifyUser(req.user.id, "Request cancelled", "Your service request was cancelled.", "/requests", transaction);
+      });
+      req.flash("success_msg", "Request cancelled.");
+    } catch (error) {
+      req.flash("error_msg", friendlyError(error));
+    }
+    return res.redirect("/requests");
+  })
+);
+
+router.get(
+  "/admin/requests",
+  requireStaff,
+  asyncRoute(async (req, res) => {
+    const where = req.user.role === "admin" ? {} : { status: "approved" };
+    const requests = await ServiceRequest.findAll({
+      where,
+      include: [
+        { model: Customer, as: "customer" },
+        { model: RequestStatusHistory, as: "history", separate: true, order: [["created_at", "ASC"]] }
+      ],
+      order: [["created_at", "DESC"]]
+    });
+    return res.render("storefront/admin-requests", {
+      title: "Service requests | KitChain",
+      requests: requests.map((request) => decorate(request)),
+      isAdmin: req.user.role === "admin"
+    });
+  })
+);
+
+router.post(
+  "/admin/requests/:id/status",
+  requireAdmin,
+  asyncRoute(async (req, res) => {
+    const id = parseId(req.params.id);
+    const nextStatus = clean(req.body.status, 20);
+    const reason = clean(req.body.reason, 1000);
+    if (nextStatus === "rejected" && reason.length < 5) {
+      req.flash("error_msg", "A rejection reason must be at least 5 characters.");
+      return res.redirect("/admin/requests");
+    }
+    const transitions = {
+      pending: ["approved", "rejected", "cancelled"],
+      approved: ["completed", "cancelled"]
+    };
+    try {
+      const result = await sequelize.transaction(async (transaction) => {
+        const request = id
+          ? await ServiceRequest.findByPk(id, { transaction, lock: transaction.LOCK.UPDATE })
+          : null;
+        if (!request) throw new Error("That request could not be found.");
+        if (!transitions[request.status]?.includes(nextStatus)) {
+          throw new Error(`Cannot change a ${request.status} request to ${nextStatus || "that status"}.`);
+        }
+        const previousStatus = request.status;
+        await request.update({
+          status: nextStatus,
+          rejection_reason: nextStatus === "rejected" ? reason : null,
+          reviewed_by: req.user.id,
+          reviewed_at: new Date()
+        }, { transaction });
+        await RequestStatusHistory.create({
+          service_request_id: request.id,
+          previous_status: previousStatus,
+          status: nextStatus,
+          changed_by: req.user.id,
+          reason: reason || null
+        }, { transaction });
+        await writeAudit({
+          req,
+          userId: req.user.id,
+          action: "SERVICE_REQUEST_STATUS_UPDATED",
+          entityType: "ServiceRequest",
+          entityId: request.id,
+          details: { from: previousStatus, to: nextStatus, reason: reason || null },
+          transaction
+        });
+        const customer = await Customer.findByPk(request.customer_id, { transaction });
+        if (customer?.user_id) {
+          await notifyUser(
+            customer.user_id,
+            "Service request updated",
+            `Your ${request.request_type} request is now ${nextStatus}.`,
+            "/requests",
+            transaction
+          );
+        }
+        return { request, customer };
+      });
+      if (result.request.email) {
+        await sendMail({
+          to: result.request.email,
+          subject: `KitChain ${result.request.request_type} request ${nextStatus}`,
+          text: `Your request is now ${nextStatus}.${reason ? ` Reason: ${reason}` : ""}`
+        });
+      }
+      req.flash("success_msg", `Request updated to ${nextStatus}.`);
+    } catch (error) {
+      req.flash("error_msg", friendlyError(error));
+    }
+    return res.redirect("/admin/requests");
   })
 );
 
@@ -523,17 +914,37 @@ router.get(
   asyncRoute(async (req, res) => {
     const status = clean(req.query.status, 40);
     const activeStatus = ORDER_STATUSES.includes(status) ? status : "";
+    const where = req.user.role === "admin"
+      ? (activeStatus ? { status: activeStatus } : {})
+      : {
+          channel: { [Op.ne]: "pos" },
+          status: activeStatus
+            ? activeStatus
+            : ["approved", "preparing", "ready", "out_for_delivery"]
+        };
     const orders = await Order.findAll({
-      where: activeStatus ? { status: activeStatus } : {},
+      where,
       include: [
         { model: Customer, as: "customer" },
-        { model: Payment, as: "payment" }
+        {
+          model: Payment,
+          as: "payment",
+          include: [{
+            model: PaymentVerificationHistory,
+            as: "verificationHistory",
+            include: [{ model: User, as: "changedBy", attributes: ["id", "full_name"], required: false }]
+          }]
+        }
       ],
       order: [["created_at", "DESC"]]
     });
     res.render("storefront/admin-orders", {
       title: "Order management | KitChain",
-      orders: orders.map(decorateOrder),
+      orders: orders.map((order) => {
+        const view = decorateOrder(order);
+        view.allowedNextStatuses = allowedOrderStatuses(view, req.user.role);
+        return view;
+      }),
       statuses: ORDER_STATUSES,
       activeStatus
     });
@@ -546,36 +957,54 @@ router.post(
   asyncRoute(async (req, res) => {
     const id = parseId(req.params.id);
     const nextStatus = clean(req.body.status, 40);
-    const order = id ? await Order.findByPk(id, { include: [{ model: Customer, as: "customer" }] }) : null;
-    if (!order) {
-      req.flash("error_msg", "That order does not exist.");
-      return res.redirect("/admin/orders");
-    }
-    if (!ALLOWED_TRANSITIONS[order.status]?.includes(nextStatus)) {
-      req.flash("error_msg", `Cannot change an order from ${order.status} to ${nextStatus || "that status"}.`);
-      return res.redirect("/admin/orders");
-    }
-
     try {
-      const previousStatus = order.status;
-      await order.update({ status: nextStatus, reviewed_by: req.user.id, reviewed_at: new Date() });
-      await writeAudit({
-        req,
-        userId: req.user.id,
-        action: "ORDER_STATUS_UPDATED",
-        entityType: "Order",
-        entityId: order.id,
-        details: { from: previousStatus, to: nextStatus, order_number: order.order_number }
+      const changed = await sequelize.transaction(async (transaction) => {
+        const order = id
+          ? await Order.findByPk(id, { transaction, lock: transaction.LOCK.UPDATE })
+          : null;
+        if (!order) throw new Error("That order does not exist.");
+        const payment = await Payment.findOne({
+          where: { order_id: order.id },
+          transaction,
+          lock: transaction.LOCK.UPDATE
+        });
+        validateOrderTransition(order, nextStatus, { role: req.user.role, payment });
+        const previousStatus = order.status;
+        await order.update({ status: nextStatus, reviewed_by: req.user.id, reviewed_at: new Date() }, { transaction });
+        if (order.channel !== "pos" && ["rejected", "cancelled"].includes(nextStatus)) {
+          await restoreOrderStock(order, req.user.id, transaction);
+        }
+        const customer = order.customer_id
+          ? await Customer.findByPk(order.customer_id, { transaction })
+          : null;
+        await writeAudit({
+          req,
+          userId: req.user.id,
+          action: "ORDER_STATUS_UPDATED",
+          entityType: "Order",
+          entityId: order.id,
+          details: { from: previousStatus, to: nextStatus, order_number: order.order_number },
+          transaction
+        });
+        if (customer?.user_id) {
+          await notifyUser(
+            customer.user_id,
+            "Order status updated",
+            `Your order ${order.order_number} is now ${nextStatus.replaceAll("_", " ")}.`,
+            `/orders/${order.id}`,
+            transaction
+          );
+        }
+        return { orderNumber: order.order_number, status: nextStatus, email: customer?.email || null };
       });
-      if (order.customer?.user_id) {
-        await notifyUser(
-          order.customer.user_id,
-          "Order status updated",
-          `Your order ${order.order_number} is now ${nextStatus.replaceAll("_", " ")}.`,
-          `/orders/${order.id}`
-        );
+      if (changed.email) {
+        await sendMail({
+          to: changed.email,
+          subject: `KitChain order ${changed.status.replaceAll("_", " ")}`,
+          text: `Your order ${changed.orderNumber} is now ${changed.status.replaceAll("_", " ")}.`
+        });
       }
-      req.flash("success_msg", `Order ${order.order_number} is now ${nextStatus.replaceAll("_", " ")}.`);
+      req.flash("success_msg", `Order ${changed.orderNumber} is now ${changed.status.replaceAll("_", " ")}.`);
       return res.redirect("/admin/orders");
     } catch (error) {
       return fail(req, res, error, "/admin/orders");
@@ -583,11 +1012,59 @@ router.post(
   })
 );
 
+router.post(
+  "/orders/:id/cancel",
+  requireCustomer,
+  asyncRoute(async (req, res) => {
+    try {
+      const cancelled = await sequelize.transaction(async (transaction) => {
+        const customer = await Customer.findOne({
+          where: { user_id: req.user.id },
+          transaction
+        });
+        const id = parseId(req.params.id);
+        const order = id && customer
+          ? await Order.findOne({
+              where: { id, customer_id: customer.id },
+              transaction,
+              lock: transaction.LOCK.UPDATE
+            })
+          : null;
+        if (!order) throw new Error("That order could not be found.");
+        if (order.status !== "pending") throw new Error("Only pending orders can be cancelled by the customer.");
+        await order.update({ status: "cancelled" }, { transaction });
+        await restoreOrderStock(order, req.user.id, transaction);
+        await writeAudit({
+          req,
+          userId: req.user.id,
+          action: "CUSTOMER_ORDER_CANCELLED",
+          entityType: "Order",
+          entityId: order.id,
+          details: { order_number: order.order_number },
+          transaction
+        });
+        await notifyUser(
+          req.user.id,
+          "Order cancelled",
+          `Your order ${order.order_number} was cancelled.`,
+          `/orders/${order.id}`,
+          transaction
+        );
+        return order.order_number;
+      });
+      req.flash("success_msg", `Order ${cancelled} was cancelled.`);
+    } catch (error) {
+      req.flash("error_msg", friendlyError(error));
+    }
+    return res.redirect("/orders");
+  })
+);
+
 /* --------------------------- Admin: payments ---------------------------- */
 
 router.get(
   "/admin/payments/:id/receipt",
-  requireManager,
+  requireAdmin,
   asyncRoute(async (req, res) => {
     const id = parseId(req.params.id);
     const payment = id ? await Payment.findByPk(id) : null;
@@ -603,40 +1080,67 @@ router.get(
 function reviewPayment(action) {
   return asyncRoute(async (req, res) => {
     const id = parseId(req.params.id);
-    const payment = id
-      ? await Payment.findByPk(id, {
-          include: [{ model: Order, as: "order", include: [{ model: Customer, as: "customer" }] }]
-        })
-      : null;
-    if (!payment) {
-      req.flash("error_msg", "That payment does not exist.");
+    const status = action === "verified" ? "verified" : "rejected";
+    const remarks = clean(req.body.remarks, 1000);
+    if (action === "rejected" && remarks.length < 5) {
+      req.flash("error_msg", "A rejection reason must be at least 5 characters.");
       return res.redirect("/admin/orders");
     }
 
-    const status = action === "verified" ? "verified" : "rejected";
     try {
-      await payment.update({
-        status,
-        verified_by: req.user.id,
-        verified_at: new Date(),
-        remarks: clean(req.body.remarks, 1000) || null
+      const result = await sequelize.transaction(async (transaction) => {
+        const paymentReference = id
+          ? await Payment.findByPk(id, { transaction, attributes: ["id", "order_id"] })
+          : null;
+        if (!paymentReference) throw new Error("That payment does not exist.");
+        const order = await Order.findByPk(paymentReference.order_id, { transaction, lock: transaction.LOCK.UPDATE });
+        const payment = await Payment.findByPk(id, { transaction, lock: transaction.LOCK.UPDATE });
+        if (!payment || payment.order_id !== order?.id) throw new Error("That payment does not exist.");
+        if (payment.method !== "gcash" || payment.status !== "pending") {
+          throw new Error("Only pending GCash payments can be verified or rejected.");
+        }
+        await payment.update({
+          status,
+          verified_by: req.user.id,
+          verified_at: new Date(),
+          remarks: remarks || null
+        }, { transaction });
+        await PaymentVerificationHistory.create({
+          payment_id: payment.id,
+          action: status,
+          reason: remarks || null,
+          changed_by: req.user.id,
+          ip_address: req.ip || null
+        }, { transaction });
+        const customer = order?.customer_id
+          ? await Customer.findByPk(order.customer_id, { transaction })
+          : null;
+        await writeAudit({
+          req,
+          userId: req.user.id,
+          action: action === "verified" ? "PAYMENT_VERIFIED" : "PAYMENT_REJECTED",
+          entityType: "Payment",
+          entityId: payment.id,
+          details: { order_id: payment.order_id, status, remarks },
+          transaction
+        });
+        if (customer?.user_id) {
+          await notifyUser(
+            customer.user_id,
+            status === "verified" ? "Payment verified" : "Payment rejected",
+            `The payment for order ${order.order_number} was ${status}.`,
+            `/orders/${payment.order_id}`,
+            transaction
+          );
+        }
+        return { orderNumber: order?.order_number || payment.order_id, customer };
       });
-      await writeAudit({
-        req,
-        userId: req.user.id,
-        action: action === "verified" ? "PAYMENT_VERIFIED" : "PAYMENT_REJECTED",
-        entityType: "Payment",
-        entityId: payment.id,
-        details: { order_id: payment.order_id, status, remarks: payment.remarks }
-      });
-      const customer = payment.order?.customer;
-      if (customer?.user_id) {
-        await notifyUser(
-          customer.user_id,
-          status === "verified" ? "Payment verified" : "Payment rejected",
-          `The payment for order ${payment.order?.order_number || payment.order_id} was ${status}.`,
-          `/orders/${payment.order_id}`
-        );
+      if (result.customer?.email) {
+        await sendMail({
+          to: result.customer.email,
+          subject: `KitChain payment ${status}`,
+          text: `Your payment for order ${result.orderNumber} was ${status}${remarks ? `: ${remarks}` : "."}`
+        });
       }
       req.flash("success_msg", `Payment ${status}.`);
       return res.redirect("/admin/orders");
@@ -646,7 +1150,75 @@ function reviewPayment(action) {
   });
 }
 
-router.post("/admin/payments/:id/verify", requireManager, reviewPayment("verified"));
-router.post("/admin/payments/:id/reject", requireManager, reviewPayment("rejected"));
+router.post("/admin/payments/:id/verify", requireAdmin, reviewPayment("verified"));
+router.post("/admin/payments/:id/reject", requireAdmin, reviewPayment("rejected"));
+
+router.post(
+  "/admin/payments/:id/collect",
+  requireAdmin,
+  asyncRoute(async (req, res) => {
+    try {
+      const customer = await sequelize.transaction(async (transaction) => {
+        const id = parseId(req.params.id);
+        const paymentReference = id
+          ? await Payment.findByPk(id, { transaction, attributes: ["id", "order_id"] })
+          : null;
+        if (!paymentReference) throw new Error("That payment does not exist.");
+        const order = await Order.findByPk(paymentReference.order_id, { transaction, lock: transaction.LOCK.UPDATE });
+        const payment = await Payment.findByPk(id, { transaction, lock: transaction.LOCK.UPDATE });
+        if (!payment || payment.order_id !== order?.id ||
+            payment.method !== "cash_on_delivery" || payment.status !== "pending") {
+          throw new Error("Only pending cash-on-delivery payments can be marked collected.");
+        }
+        await payment.update({
+          status: "verified",
+          verified_by: req.user.id,
+          verified_at: new Date(),
+          remarks: "Cash collected on delivery."
+        }, { transaction });
+        await PaymentVerificationHistory.create({
+          payment_id: payment.id,
+          action: "collected",
+          reason: "Cash collected on delivery.",
+          changed_by: req.user.id,
+          ip_address: req.ip || null
+        }, { transaction });
+        await writeAudit({
+          req,
+          userId: req.user.id,
+          action: "COD_PAYMENT_COLLECTED",
+          entityType: "Payment",
+          entityId: payment.id,
+          details: { order_id: payment.order_id },
+          transaction
+        });
+        const customerRecord = order?.customer_id
+          ? await Customer.findByPk(order.customer_id, { transaction })
+          : null;
+        if (customerRecord?.user_id) {
+          await notifyUser(
+            customerRecord.user_id,
+            "Cash payment collected",
+            `Cash for order ${order.order_number} was collected.`,
+            `/orders/${order.id}`,
+            transaction
+          );
+        }
+        return customerRecord;
+      });
+      if (customer?.email) {
+        await sendMail({
+          to: customer.email,
+          subject: "KitChain cash payment collected",
+          text: "Your cash-on-delivery payment has been recorded as collected."
+        });
+      }
+      req.flash("success_msg", "Cash collection recorded.");
+    } catch (error) {
+      req.flash("error_msg", friendlyError(error));
+    }
+    return res.redirect("/admin/orders");
+  })
+);
 
 export default router;

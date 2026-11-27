@@ -1,6 +1,7 @@
+import bcrypt from "bcryptjs";
 import { Op } from "sequelize";
 import { Router } from "express";
-import { Category, Product, User } from "../../models/index.js";
+import { Category, Product, User, sequelize } from "../../models/index.js";
 import { ROLES } from "../../models/user.js";
 import { StorefrontSetting } from "../../models/system.js";
 import { requireAdmin } from "../../middleware/auth.js";
@@ -8,6 +9,7 @@ import { asyncRoute } from "../../middleware/error.js";
 import { uploadGcashQr } from "../../middleware/upload.js";
 import { getStorefrontSettings } from "../../models/system.js";
 import { writeAudit } from "../../utils/audit.js";
+import { canChangeManagedUserRole, canPermanentlyDeleteManagedUser } from "../../services/userAdminRules.js";
 
 const router = Router();
 router.use((req, res, next) => {
@@ -16,6 +18,7 @@ router.use((req, res, next) => {
 });
 
 const PAGE_SIZE = 50;
+const STAFF_ROLES = Object.freeze(["admin", "manager", "cashier", "staff"]);
 
 function clean(value, max = 255) {
   return String(value ?? "").trim().slice(0, max);
@@ -83,7 +86,7 @@ router.post(
           hero_subtitle: subtitle,
           hero_cta_label: ctaLabel,
           hero_image_url: heroImage,
-          featured_product_ids: parseIds(req.body.featured_product_ids),
+          featured_product_ids: parseIds(req.body.featured_product_ids).slice(0, 4),
           hidden_product_ids: parseIds(req.body.hidden_product_ids),
           featured_category_ids: parseIds(req.body.featured_category_ids),
           gcash_account_name: accountName,
@@ -138,8 +141,9 @@ router.get(
 
     res.render("admin/users", {
       title: "Users | KitChain",
-      users: rows.map((user) => user.get({ plain: true })),
+      users: rows.map((user) => ({ ...user.get({ plain: true }), isSelf: user.id === req.user.id })),
       roles: ROLES,
+      staffRoles: STAFF_ROLES,
       filters: { q: query, role, status },
       pagination: {
         page: Math.min(page, totalPages),
@@ -164,19 +168,119 @@ router.post(
     const user = id ? await User.findByPk(id) : null;
 
     if (!user) return flashAndRedirect(req, res, "That user does not exist.", "/admin/users");
-    if (id === req.user.id) return flashAndRedirect(req, res, "You cannot change your own role.", "/admin/users");
+    if (!canChangeManagedUserRole({
+      actorId: req.user.id,
+      targetId: id,
+      targetRole: user.role,
+      nextRole: role
+    })) {
+      return flashAndRedirect(req, res, "You cannot change your own role or demote another administrator.", "/admin/users");
+    }
     if (!ROLES.includes(role)) return flashAndRedirect(req, res, "That role is not valid.", "/admin/users");
 
     const previous = user.role;
-    await user.update({ role });
-    await writeAudit({
-      req,
-      action: "USER_ROLE_UPDATED",
-      entityType: "User",
-      entityId: user.id,
-      details: { from: previous, to: role }
+    await sequelize.transaction(async (transaction) => {
+      await user.update({ role }, { transaction });
+      await writeAudit({
+        req,
+        action: "USER_ROLE_UPDATED",
+        entityType: "User",
+        entityId: user.id,
+        details: { from: previous, to: role },
+        transaction
+      });
     });
     req.flash("success_msg", `${user.full_name} is now ${role}.`);
+    return res.redirect("/admin/users");
+  })
+);
+
+router.post(
+  "/users",
+  requireAdmin,
+  asyncRoute(async (req, res) => {
+    const fullName = clean(req.body.full_name, 150);
+    const email = clean(req.body.email, 255).toLowerCase();
+    const username = clean(req.body.username, 50) || null;
+    const password = String(req.body.password || "");
+    const role = clean(req.body.role, 30) || "staff";
+    if (!fullName || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+      return flashAndRedirect(req, res, "Enter a name and a valid email address.", "/admin/users");
+    }
+    if (password.length < 12) {
+      return flashAndRedirect(req, res, "The new user's password must be at least 12 characters.", "/admin/users");
+    }
+    if (!STAFF_ROLES.includes(role)) {
+      return flashAndRedirect(req, res, "Choose a valid staff role.", "/admin/users");
+    }
+
+    try {
+      const passwordHash = await bcrypt.hash(password, 12);
+      const user = await sequelize.transaction(async (transaction) => {
+        const created = await User.create({
+          full_name: fullName,
+          email,
+          username,
+          password_hash: passwordHash,
+          role,
+          status: "active",
+          email_verified_at: new Date()
+        }, { transaction });
+        await writeAudit({
+          req,
+          action: "USER_CREATED",
+          entityType: "User",
+          entityId: created.id,
+          details: { email: created.email, role: created.role },
+          transaction
+        });
+        return created;
+      });
+      req.flash("success_msg", `Created ${user.full_name}'s account.`);
+      return res.redirect("/admin/users");
+    } catch (error) {
+      if (error.name === "SequelizeUniqueConstraintError") {
+        return flashAndRedirect(req, res, "That email or username is already in use.", "/admin/users");
+      }
+      throw error;
+    }
+  })
+);
+
+router.post(
+  "/users/:id/delete",
+  requireAdmin,
+  asyncRoute(async (req, res) => {
+    const id = parsePositiveId(req.params.id);
+    const user = id ? await User.findByPk(id) : null;
+    if (!user) return flashAndRedirect(req, res, "That user does not exist.", "/admin/users");
+    if (!canPermanentlyDeleteManagedUser({
+      actorId: req.user.id,
+      targetId: id,
+      targetRole: user.role
+    })) {
+      return flashAndRedirect(req, res, "You cannot delete your own account or another administrator.", "/admin/users");
+    }
+
+    try {
+      await sequelize.transaction(async (transaction) => {
+        await user.destroy({ transaction });
+        await writeAudit({
+          req,
+          action: "USER_DELETED",
+          entityType: "User",
+          entityId: id,
+          details: { email: user.email, role: user.role },
+          transaction
+        });
+      });
+    } catch (error) {
+      if (error.name === "SequelizeForeignKeyConstraintError") {
+        return flashAndRedirect(req, res, "This account has retained history and cannot be permanently deleted. Deactivate it instead.", "/admin/users");
+      }
+      throw error;
+    }
+    req.flash("success_msg", `${user.full_name}'s account was deleted.`);
     return res.redirect("/admin/users");
   })
 );
@@ -194,15 +298,68 @@ router.post(
     if (!["active", "inactive"].includes(status)) return flashAndRedirect(req, res, "That status is not valid.", "/admin/users");
 
     const previous = user.status;
-    await user.update({ status });
-    await writeAudit({
-      req,
-      action: "USER_STATUS_UPDATED",
-      entityType: "User",
-      entityId: user.id,
-      details: { from: previous, to: status }
+    await sequelize.transaction(async (transaction) => {
+      await user.update({ status }, { transaction });
+      await writeAudit({
+        req,
+        action: "USER_STATUS_UPDATED",
+        entityType: "User",
+        entityId: user.id,
+        details: { from: previous, to: status },
+        transaction
+      });
     });
     req.flash("success_msg", `${user.full_name} is now ${status}.`);
+    return res.redirect("/admin/users");
+  })
+);
+
+router.post(
+  "/users/:id/profile",
+  requireAdmin,
+  asyncRoute(async (req, res) => {
+    const id = parsePositiveId(req.params.id);
+    const fullName = clean(req.body.full_name, 150);
+    const phone = clean(req.body.phone, 30) || null;
+    if (!id || !fullName) return flashAndRedirect(req, res, "Enter a valid name and phone number.", "/admin/users");
+
+    await sequelize.transaction(async (transaction) => {
+      const user = await User.findByPk(id, { transaction, lock: transaction.LOCK.UPDATE });
+      if (!user) throw new Error("That user does not exist.");
+      const previous = { full_name: user.full_name, phone: user.phone };
+      await user.update({ full_name: fullName, phone }, { transaction });
+      await writeAudit({
+        req,
+        action: "USER_PROFILE_UPDATED",
+        entityType: "User",
+        entityId: user.id,
+        details: { before: previous, after: { full_name: fullName, phone } },
+        transaction
+      });
+    });
+    req.flash("success_msg", "User profile updated.");
+    return res.redirect("/admin/users");
+  })
+);
+
+router.post(
+  "/users/:id/password-reset",
+  requireAdmin,
+  asyncRoute(async (req, res) => {
+    const id = parsePositiveId(req.params.id);
+    const user = id ? await User.findByPk(id) : null;
+    if (!user) return flashAndRedirect(req, res, "That user does not exist.", "/admin/users");
+
+    const sent = await sendPasswordResetLink(user, req.user.id);
+    await writeAudit({
+      req,
+      action: "ADMIN_PASSWORD_RESET_REQUESTED",
+      entityType: "User",
+      entityId: user.id
+    });
+    req.flash(sent ? "success_msg" : "error_msg", sent
+      ? `A password reset link was sent to ${user.email}.`
+      : "The reset link could not be emailed. Check the mail configuration and try again.");
     return res.redirect("/admin/users");
   })
 );

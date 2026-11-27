@@ -1,9 +1,10 @@
 import fs from "node:fs/promises";
 import path from "node:path";
 import { Router } from "express";
+import { randomBytes } from "node:crypto";
 import { Op } from "sequelize";
 import { sequelize, Category, Product, StockMovement, User } from "../../models/index.js";
-import { requireStaff, requireManager } from "../../middleware/auth.js";
+import { requireAdmin, requireManager } from "../../middleware/auth.js";
 import { asyncRoute } from "../../middleware/error.js";
 import { uploadProductImage } from "../../middleware/upload.js";
 import { UPLOAD_DIR } from "../../config/paths.js";
@@ -29,11 +30,12 @@ const SORT_COLUMNS = {
   expiry_date: "expiry_date",
   created_at: "created_at"
 };
-const STATUS_PRIORITY = { expired: 3, out: 2, low: 1, ok: 0 };
+const STATUS_PRIORITY = { expired: 4, out: 3, low: 2, high: 1, ok: 0 };
 const STATUS_META = {
   expired: { label: "Expired", className: "bg-rose-100 text-rose-700 ring-rose-200" },
   out: { label: "Out of stock", className: "bg-red-100 text-red-700 ring-red-200" },
   low: { label: "Low stock", className: "bg-amber-100 text-amber-700 ring-amber-200" },
+  high: { label: "High stock", className: "bg-sky-100 text-sky-700 ring-sky-200" },
   ok: { label: "In stock", className: "bg-emerald-100 text-emerald-700 ring-emerald-200" }
 };
 
@@ -62,11 +64,32 @@ function requiredDecimal(value, label, digits = 2) {
 function optionalDecimal(value, label, digits = 3) {
   const raw = String(value ?? "").trim();
   if (!raw) return { value: null };
+  if (!new RegExp(`^\\d+(?:\\.\\d{1,${digits}})?$`).test(raw)) {
+    return { error: `${label} must have at most ${digits} decimal places.` };
+  }
   const number = Number(raw);
   if (!Number.isFinite(number) || number < 0) {
     return { error: `${label} must be a non-negative number.` };
   }
   return { value: number.toFixed(digits) };
+}
+
+function quantityToMilli(value) {
+  const raw = String(value ?? "0").trim();
+  const match = /^(\d+)(?:\.(\d{1,3}))?$/.exec(raw);
+  if (!match) throw new Error("Stock quantity must have at most three decimal places.");
+  return BigInt(match[1]) * 1000n + BigInt((match[2] || "").padEnd(3, "0") || "0");
+}
+
+function milliToQuantity(value) {
+  const negative = value < 0n;
+  const magnitude = negative ? -value : value;
+  return `${negative ? "-" : ""}${magnitude / 1000n}.${String(magnitude % 1000n).padStart(3, "0")}`;
+}
+
+function formatQuantity(value) {
+  const raw = String(value ?? "0");
+  return raw.includes(".") ? raw.replace(/0+$/, "").replace(/\.$/, "") : raw;
 }
 
 function optionalWhole(value, label) {
@@ -81,7 +104,7 @@ function optionalWhole(value, label) {
 
 function parseCategoryId(value) {
   const raw = String(value ?? "").trim();
-  if (!raw) return { value: null };
+  if (!raw) return { error: "Choose an active category. Create one in Master data if none are available." };
   const id = Number(raw);
   if (!Number.isInteger(id) || id <= 0) return { error: "Choose a valid category." };
   return { value: id };
@@ -181,18 +204,29 @@ function friendlyError(error) {
 }
 
 async function categoryOptions() {
-  return Category.findAll({ attributes: ["id", "name"], order: [["name", "ASC"]], raw: true });
+  return Category.findAll({
+    where: { status: "active", is_archived: false },
+    attributes: ["id", "name"],
+    order: [["name", "ASC"]],
+    raw: true
+  });
+}
+
+async function categoryIsAvailable(id) {
+  if (!id) return true;
+  return Boolean(await Category.findOne({ where: { id, status: "active", is_archived: false }, attributes: ["id"] }));
 }
 
 async function productOptions() {
   const rows = await Product.findAll({
+    where: { status: "active", is_archived: false },
     attributes: ["id", "sku", "name", "stock", "status"],
     order: [["name", "ASC"]],
     raw: true
   });
   return rows.map((row) => ({
     ...row,
-    stockDisplay: String(Math.round(Number(row.stock || 0))),
+    stockDisplay: formatQuantity(row.stock),
     statusLabel: row.status === "active" ? "Active" : "Archived"
   }));
 }
@@ -213,8 +247,8 @@ function decorateProduct(record) {
     catalogStatus: plain.status,
     status,
     statusMeta: STATUS_META[status],
-    stockDisplay: String(Math.round(Number(plain.stock || 0))),
-    reorderDisplay: String(Math.round(Number(plain.reorder_level || 0))),
+    stockDisplay: formatQuantity(plain.stock),
+    reorderDisplay: formatQuantity(plain.reorder_level),
     priceDisplay: Number(plain.price || 0).toFixed(2),
     costDisplay: Number(plain.cost || 0).toFixed(2),
     value: (Math.round(Number(plain.stock || 0) * costBasis * 100) / 100).toFixed(2),
@@ -241,16 +275,15 @@ function presentMovement(record, names) {
   };
 }
 
-router.get("/", ...requireStaff, asyncRoute(async (req, res) => {
-  const includeArchived = String(req.query.archived) === "1";
+router.get("/", ...requireManager, asyncRoute(async (req, res) => {
   const requestedFilter = String(req.query.filter || "all");
-  const statusFilter = ["all", "ok", "low", "out", "expired"].includes(requestedFilter) ? requestedFilter : "all";
-  const requestedSort = String(req.query.sort || "name");
-  const sortKey = requestedSort === "status" || SORT_COLUMNS[requestedSort] ? requestedSort : "name";
+  const statusFilter = ["all", "ok", "low", "out", "high", "expired"].includes(requestedFilter) ? requestedFilter : "all";
+  const requestedSort = String(req.query.sort || "stock");
+  const sortKey = requestedSort === "status" || SORT_COLUMNS[requestedSort] ? requestedSort : "stock";
   const direction = String(req.query.dir || "asc").toLowerCase() === "desc" ? "DESC" : "ASC";
 
   const records = await Product.findAll({
-    where: includeArchived ? {} : { status: "active" },
+    where: { status: "active", is_archived: false },
     include: [{ model: Category, as: "category", attributes: ["id", "name"], required: false }],
     order: sortKey === "status" ? [["name", "ASC"]] : [[SORT_COLUMNS[sortKey], direction]]
   });
@@ -267,8 +300,8 @@ router.get("/", ...requireStaff, asyncRoute(async (req, res) => {
   metrics.lowStock = metrics.lowStock.map((row) => ({
     ...row,
     statusMeta: STATUS_META[row.status],
-    stockDisplay: String(Math.round(Number(row.stock || 0))),
-    reorderDisplay: String(Math.round(Number(row.reorder_level || 0)))
+    stockDisplay: formatQuantity(row.stock),
+    reorderDisplay: formatQuantity(row.reorder_level)
   }));
 
   const visibleProducts = statusFilter === "all" ? products : products.filter((row) => row.status === statusFilter);
@@ -278,20 +311,14 @@ router.get("/", ...requireStaff, asyncRoute(async (req, res) => {
     const nextDir = sortKey === key && direction === "ASC" ? "desc" : "asc";
     const params = new URLSearchParams({ sort: key, dir: nextDir });
     if (statusFilter !== "all") params.set("filter", statusFilter);
-    if (includeArchived) params.set("archived", "1");
     sortLinks[key] = `/inventory?${params}`;
   }
 
   const filterLinks = {};
-  for (const key of ["all", "ok", "low", "out", "expired"]) {
+  for (const key of ["all", "ok", "low", "out", "high", "expired"]) {
     const params = new URLSearchParams({ filter: key, sort: sortKey, dir: direction });
-    if (includeArchived) params.set("archived", "1");
     filterLinks[key] = `/inventory?${params}`;
   }
-
-  const archivedParams = new URLSearchParams({ filter: statusFilter, sort: sortKey, dir: direction });
-  if (!includeArchived) archivedParams.set("archived", "1");
-  const archivedToggleUrl = `/inventory?${archivedParams}`;
 
   return res.render("inventory/index", {
     title: "Inventory | KitChain",
@@ -303,25 +330,24 @@ router.get("/", ...requireStaff, asyncRoute(async (req, res) => {
     direction,
     sortLinks,
     filterLinks,
-    includeArchived,
-    archivedToggleUrl,
-    canManage: canManage(req)
+    canManage: canManage(req),
+    canEditProduct: req.user.role === "admin"
   });
 }));
 
-router.get("/add", ...requireManager, asyncRoute(async (req, res) => {
+router.get("/add", ...requireAdmin, asyncRoute(async (req, res) => {
   return res.render("inventory/form", {
     title: "Add product | KitChain",
-    description: "Create a catalog item. Set the starting amount using whole numbers only.",
+    description: "Create a catalog item and set its starting stock amount.",
     product: null,
-    values: { availability: true, amount: "0" },
+    values: { availability: true, amount: "0", cost: "0", reorder_level: "0" },
     categories: await categoryOptions(),
     isEdit: false,
     canManage: canManage(req)
   });
 }));
 
-router.post("/add", ...requireManager, uploadProductImage, asyncRoute(async (req, res) => {
+router.post("/add", ...requireAdmin, uploadProductImage, asyncRoute(async (req, res) => {
   const fail = async (message) => {
     await deleteUploadedFile(req.file);
     req.flash("error_msg", message);
@@ -335,17 +361,24 @@ router.post("/add", ...requireManager, uploadProductImage, asyncRoute(async (req
   const price = requiredDecimal(body.price, "Price");
   if (price.error) return fail(price.error);
 
+  const cost = optionalDecimal(body.cost, "Cost", 2);
+  if (cost.error) return fail(cost.error);
+  const reorderLevel = optionalDecimal(body.reorder_level, "Reorder level", 3);
+  if (reorderLevel.error) return fail(reorderLevel.error);
+
   const category = parseCategoryId(body.category_id);
   if (category.error) return fail(category.error);
+  if (!(await categoryIsAvailable(category.value))) return fail("Choose an active category.");
 
-  const amount = optionalWhole(body.amount, "Amount");
+  const amount = optionalDecimal(body.amount, "Amount", 3);
   if (amount.error) return fail(amount.error);
-  const initialAmount = Number(amount.value ?? 0);
+  const initialAmount = amount.value ?? "0.000";
+  const initialAmountMilli = quantityToMilli(initialAmount);
 
   const expiry = parseExpiry(body.expiry_date);
   if (expiry.error) return fail(expiry.error);
 
-  const sku = String(body.sku || "").trim() || `SKU-${Date.now()}`;
+  const sku = String(body.sku || "").trim() || `SKU-${Date.now()}-${randomBytes(3).toString("hex")}`;
   const imageUrl = req.file ? `/uploads/${req.file.filename}` : null;
   const payload = {
     sku,
@@ -353,15 +386,15 @@ router.post("/add", ...requireManager, uploadProductImage, asyncRoute(async (req
     name,
     description: String(body.description || "").trim() || null,
     price: price.value,
-    cost: price.value,
-    reorder_level: "0.000",
+    cost: cost.value ?? "0.00",
+    reorder_level: reorderLevel.value ?? "0.000",
     unit: "pcs",
     pack_size: null,
     amount_per_unit: null,
     amount_unit: null,
     expiry_date: expiry.value,
     image_url: imageUrl,
-    availability: body.availability === "on",
+    availability: initialAmountMilli > 0n && body.availability === "on",
     status: "active",
     stock: "0"
   };
@@ -369,12 +402,12 @@ router.post("/add", ...requireManager, uploadProductImage, asyncRoute(async (req
   try {
     const product = await sequelize.transaction(async (transaction) => {
       const created = await Product.create(payload, { transaction });
-      if (initialAmount > 0) {
+      if (initialAmountMilli > 0n) {
         await applyStockMovement({
           productId: created.id,
           movementType: "purchase",
           quantity: initialAmount,
-          unitCost: price.value,
+          unitCost: cost.value ?? "0.00",
           referenceType: "ProductCreated",
           referenceId: created.id,
           performedBy: req.user.id,
@@ -382,14 +415,15 @@ router.post("/add", ...requireManager, uploadProductImage, asyncRoute(async (req
           transaction
         });
       }
+      await writeAudit({
+        req,
+        action: "INVENTORY_ADDED",
+        entityType: "Product",
+        entityId: created.id,
+        details: { sku: created.sku, name: created.name, price: created.price, cost: created.cost },
+        transaction
+      });
       return created;
-    });
-    await writeAudit({
-      req,
-      action: "INVENTORY_ADDED",
-      entityType: "Product",
-      entityId: product.id,
-      details: { sku: product.sku, name: product.name, price: product.price, cost: product.cost }
     });
     req.flash("success_msg", `Added ${product.name} to inventory.`);
     return res.redirect("/inventory");
@@ -404,7 +438,7 @@ router.post("/add", ...requireManager, uploadProductImage, asyncRoute(async (req
   }
 }));
 
-router.get("/edit/:id", ...requireManager, asyncRoute(async (req, res) => {
+router.get("/edit/:id", ...requireAdmin, asyncRoute(async (req, res) => {
   const id = parseId(req.params.id);
   if (!id) {
     req.flash("error_msg", "Product not found.");
@@ -412,7 +446,7 @@ router.get("/edit/:id", ...requireManager, asyncRoute(async (req, res) => {
   }
 
   const product = await Product.findByPk(id);
-  if (!product) {
+  if (!product || product.is_archived || product.status === "archived") {
     req.flash("error_msg", "Product not found.");
     return res.redirect("/inventory");
   }
@@ -420,16 +454,16 @@ router.get("/edit/:id", ...requireManager, asyncRoute(async (req, res) => {
   const plain = toPlain(product);
   return res.render("inventory/form", {
     title: `Edit ${plain.name} | KitChain`,
-    description: "Update product details and amount. Use whole numbers only; orders handle stock changes.",
+    description: "Update product details and amount. Stock changes are recorded as inventory movements.",
     product: plain,
-    values: { ...plain, stockDisplay: String(Math.round(Number(plain.stock || 0))), amount: String(Math.round(Number(plain.stock || 0))) },
+    values: { ...plain, stockDisplay: formatQuantity(plain.stock), amount: formatQuantity(plain.stock) },
     categories: await categoryOptions(),
     isEdit: true,
     canManage: canManage(req)
   });
 }));
 
-router.post("/edit/:id", ...requireManager, uploadProductImage, asyncRoute(async (req, res) => {
+router.post("/edit/:id", ...requireAdmin, uploadProductImage, asyncRoute(async (req, res) => {
   const id = parseId(req.params.id);
   const redirectTo = id ? `/inventory/edit/${id}` : "/inventory";
   const fail = async (message) => {
@@ -440,7 +474,7 @@ router.post("/edit/:id", ...requireManager, uploadProductImage, asyncRoute(async
 
   if (!id) return fail("Product not found.");
   const product = await Product.findByPk(id);
-  if (!product) return fail("Product not found.");
+  if (!product || product.is_archived || product.status === "archived") return fail("Product not found.");
 
   const body = req.body || {};
   const name = String(body.name || "").trim();
@@ -449,10 +483,16 @@ router.post("/edit/:id", ...requireManager, uploadProductImage, asyncRoute(async
   const price = requiredDecimal(body.price, "Price");
   if (price.error) return fail(price.error);
 
+  const cost = optionalDecimal(body.cost, "Cost", 2);
+  if (cost.error) return fail(cost.error);
+  const reorderLevel = optionalDecimal(body.reorder_level, "Reorder level", 3);
+  if (reorderLevel.error) return fail(reorderLevel.error);
+
   const category = parseCategoryId(body.category_id);
   if (category.error) return fail(category.error);
+  if (!(await categoryIsAvailable(category.value))) return fail("Choose an active category.");
 
-  const amount = optionalWhole(body.amount, "Amount");
+  const amount = optionalDecimal(body.amount, "Amount", 3);
   if (amount.error) return fail(amount.error);
 
   const expiry = parseExpiry(body.expiry_date);
@@ -460,36 +500,69 @@ router.post("/edit/:id", ...requireManager, uploadProductImage, asyncRoute(async
 
   const oldImageUrl = product.image_url || null;
   const imageUrl = req.file ? `/uploads/${req.file.filename}` : oldImageUrl;
+  const nextStockValue = amount.value ?? String(product.stock ?? "0");
+  const nextStockMilli = quantityToMilli(nextStockValue);
+  const requestedAvailability = nextStockMilli > 0n && body.availability === "on";
   const payload = {
     sku: String(body.sku || "").trim() || product.sku,
     category_id: category.value,
     name,
     description: String(body.description || "").trim() || null,
     price: price.value,
-    cost: Number(product.cost) || Number(price.value) || 0,
-    reorder_level: product.reorder_level ?? "0.000",
+    cost: cost.value ?? String(product.cost ?? "0.00"),
+    reorder_level: reorderLevel.value ?? String(product.reorder_level ?? "0.000"),
     unit: product.unit || "pcs",
     pack_size: product.pack_size,
     amount_per_unit: product.amount_per_unit,
     amount_unit: product.amount_unit,
     expiry_date: expiry.value,
     image_url: imageUrl,
-    availability: body.availability === "on",
-    stock: amount.value ?? String(Math.round(Number(product.stock || 0)))
+    availability: requestedAvailability
   };
 
   try {
-    await product.update(payload);
+    await sequelize.transaction(async (transaction) => {
+      const lockedProduct = await Product.findByPk(product.id, { transaction, lock: transaction.LOCK.UPDATE });
+      if (!lockedProduct || lockedProduct.is_archived || lockedProduct.status === "archived") {
+        throw new Error("Product not found.");
+      }
+      const currentStockValue = String(lockedProduct.stock ?? "0");
+      await lockedProduct.update(payload, { transaction });
+      const currentStockMilli = quantityToMilli(currentStockValue);
+      const stockDeltaMilli = nextStockMilli - currentStockMilli;
+      if (stockDeltaMilli !== 0n) {
+        await applyStockMovement({
+          productId: lockedProduct.id,
+          movementType: "adjustment",
+          quantity: milliToQuantity(stockDeltaMilli),
+          referenceType: "ProductEdit",
+          referenceId: product.id,
+          performedBy: req.user.id,
+          note: "Inventory amount updated",
+          transaction
+        });
+        await writeAudit({
+          req,
+          action: "STOCK_ADJUSTED",
+          entityType: "Product",
+          entityId: lockedProduct.id,
+          details: { previous_stock: currentStockValue, new_stock: nextStockValue },
+          transaction
+        });
+      }
+      await Product.update({ availability: requestedAvailability }, { where: { id: lockedProduct.id }, transaction });
+      await writeAudit({
+        req,
+        action: "INVENTORY_UPDATED",
+        entityType: "Product",
+        entityId: lockedProduct.id,
+        details: { sku: payload.sku, name: payload.name, price: payload.price, cost: payload.cost },
+        transaction
+      });
+    });
     if (req.file && oldImageUrl && oldImageUrl !== imageUrl) {
       await deleteStoredImage(oldImageUrl);
     }
-    await writeAudit({
-      req,
-      action: "INVENTORY_UPDATED",
-      entityType: "Product",
-      entityId: product.id,
-      details: { sku: product.sku, name: product.name, price: product.price, cost: product.cost }
-    });
     req.flash("success_msg", `Updated ${product.name}.`);
     return res.redirect("/inventory");
   } catch (error) {
@@ -503,7 +576,7 @@ router.post("/edit/:id", ...requireManager, uploadProductImage, asyncRoute(async
   }
 }));
 
-router.post("/archive/:id", ...requireManager, asyncRoute(async (req, res) => {
+router.post("/archive/:id", ...requireAdmin, asyncRoute(async (req, res) => {
   const id = parseId(req.params.id);
   const fail = (message) => {
     req.flash("error_msg", message);
@@ -517,6 +590,7 @@ router.post("/archive/:id", ...requireManager, asyncRoute(async (req, res) => {
 
   try {
     product.status = "archived";
+    product.is_archived = true;
     product.archived_at = new Date();
     product.archived_by = req.user.id;
     await product.save();
@@ -537,7 +611,7 @@ router.post("/archive/:id", ...requireManager, asyncRoute(async (req, res) => {
   return res.redirect("/inventory");
 }));
 
-router.get("/waste", ...requireStaff, asyncRoute(async (req, res) => {
+router.get("/waste", ...requireManager, asyncRoute(async (req, res) => {
   const productId = parseId(req.query.product_id);
   const filters = {
     product_id: productId || "",
@@ -620,7 +694,7 @@ router.post("/waste", ...requireManager, asyncRoute(async (req, res) => {
   return res.redirect("/inventory/waste");
 }));
 
-router.get("/movements", ...requireStaff, asyncRoute(async (req, res) => {
+router.get("/movements", ...requireManager, asyncRoute(async (req, res) => {
   const requestedType = String(req.query.type || "all");
   const type = MOVEMENT_TYPES.includes(requestedType) ? requestedType : "all";
   const productId = parseId(req.query.product_id);

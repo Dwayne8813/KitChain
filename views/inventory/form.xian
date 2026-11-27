@@ -7,7 +7,6 @@
       <h1 class="page-title">{{#if product}}Edit product{{else}}Add product{{/if}}</h1>
       <p class="page-subtitle">{{description}}</p>
     </div>
-    <a class="btn-secondary" href="/inventory">Back to inventory</a>
   </div>
 
   <form method="post" action="{{#if product}}/inventory/edit/{{product.id}}{{else}}/inventory/add{{/if}}" data-image-form class="card mt-6 space-y-6 p-6">
@@ -29,9 +28,9 @@
       </div>
 
       <div>
-        <label class="label" for="category_id">Category</label>
-        <select class="input mt-1" id="category_id" name="category_id">
-          <option value="">Uncategorized</option>
+        <label class="label" for="category_id">Category <span class="text-rose-600">*</span></label>
+        <select class="input mt-1" id="category_id" name="category_id" required>
+          <option value="">Select an active category</option>
           {{#each categories}}
             <option value="{{id}}" {{#if (eq ../values.category_id id)}}selected{{/if}}>{{name}}</option>
           {{/each}}
@@ -51,9 +50,21 @@
       </div>
 
       <div>
-        <label class="label" for="amount">Amount</label>
-        <input class="input mt-1" id="amount" name="amount" type="number" min="0" step="1" value="{{values.amount}}" placeholder="0">
-        <p class="mt-1 text-xs text-slate-500">Whole numbers only. Orders reduce this amount automatically.</p>
+        <label class="label" for="cost">Cost</label>
+        <input class="input mt-1" id="cost" name="cost" type="number" min="0" step="0.01" value="{{values.cost}}" placeholder="0.00">
+        <p class="mt-1 text-xs text-slate-500">Purchase cost per unit.</p>
+      </div>
+
+      <div>
+        <label class="label" for="amount">Stock amount</label>
+        <input class="input mt-1" id="amount" name="amount" type="number" min="0" step="0.001" value="{{values.amount}}" placeholder="0">
+        <p class="mt-1 text-xs text-slate-500">Up to three decimal places. Orders reduce this amount automatically.</p>
+      </div>
+
+      <div>
+        <label class="label" for="reorder_level">Reorder level</label>
+        <input class="input mt-1" id="reorder_level" name="reorder_level" type="number" min="0" step="0.001" value="{{values.reorder_level}}" placeholder="0">
+        <p class="mt-1 text-xs text-slate-500">Dashboard low-stock alert threshold.</p>
       </div>
 
       <div>

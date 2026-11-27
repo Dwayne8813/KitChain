@@ -1,0 +1,97 @@
+{{> head}}
+{{> header}}
+<main class="mx-auto max-w-7xl px-4 py-10">
+  <div class="flex flex-wrap items-center justify-between gap-3">
+    <div>
+      <h1 class="text-2xl font-bold">Master data</h1>
+      <p class="mt-2 text-sm text-slate-600">Manage categories, customers, and suppliers.</p>
+    </div>
+  </div>
+  {{> flash}}
+
+  <nav class="mt-5 flex flex-wrap gap-2 text-sm">
+    <a class="rounded-lg px-4 py-2 {{#if (eq type 'category')}}bg-emerald-100 font-semibold text-emerald-800{{else}}bg-white text-slate-700{{/if}}" href="/master-data?type=category">Categories</a>
+    <a class="rounded-lg px-4 py-2 {{#if (eq type 'customer')}}bg-emerald-100 font-semibold text-emerald-800{{else}}bg-white text-slate-700{{/if}}" href="/master-data?type=customer">Customers</a>
+    <a class="rounded-lg px-4 py-2 {{#if (eq type 'supplier')}}bg-emerald-100 font-semibold text-emerald-800{{else}}bg-white text-slate-700{{/if}}" href="/master-data?type=supplier">Suppliers</a>
+  </nav>
+
+  <form method="get" action="/master-data" class="mt-5 flex flex-wrap gap-2">
+    <input type="hidden" name="type" value="{{type}}">
+    <label class="sr-only" for="master-search">Search records</label>
+    <input id="master-search" name="q" value="{{query}}" placeholder="Search {{type}} records" class="min-w-60 rounded-lg border border-slate-300 px-3 py-2">
+    <button class="rounded-lg border border-slate-300 px-4 py-2 text-sm font-medium hover:bg-white">Search</button>
+  </form>
+
+  {{#if isAdmin}}
+    <section class="mt-6 rounded-xl border border-slate-200 bg-white p-5 shadow-sm">
+      <h2 class="font-semibold">Add {{type}}</h2>
+      <form method="post" action="/master-data/{{type}}" class="mt-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+        <input type="hidden" name="_csrf" value="{{csrfToken}}">
+        <div>
+          <label for="new-name" class="block text-xs font-medium text-slate-600">Name</label>
+          <input id="new-name" name="name" required maxlength="150" class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2">
+        </div>
+        {{#if (eq type 'category')}}
+          <div class="sm:col-span-2">
+            <label for="new-description" class="block text-xs font-medium text-slate-600">Description</label>
+            <input id="new-description" name="description" maxlength="500" class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2">
+          </div>
+        {{/if}}
+        {{#if (eq type 'customer')}}
+          <div><label for="new-phone" class="block text-xs font-medium text-slate-600">Phone</label><input id="new-phone" name="phone" required maxlength="30" class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2"></div>
+          <div><label for="new-email" class="block text-xs font-medium text-slate-600">Email</label><input id="new-email" name="email" type="email" maxlength="255" class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2"></div>
+          <div class="sm:col-span-2"><label for="new-address" class="block text-xs font-medium text-slate-600">Address</label><input id="new-address" name="address" maxlength="500" class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2"></div>
+        {{/if}}
+        {{#if (eq type 'supplier')}}
+          <div><label for="new-contact" class="block text-xs font-medium text-slate-600">Contact person</label><input id="new-contact" name="contact_person" maxlength="150" class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2"></div>
+          <div><label for="new-phone" class="block text-xs font-medium text-slate-600">Phone</label><input id="new-phone" name="phone" maxlength="30" class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2"></div>
+          <div><label for="new-email" class="block text-xs font-medium text-slate-600">Email</label><input id="new-email" name="email" type="email" maxlength="255" class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2"></div>
+          <div class="sm:col-span-2"><label for="new-address" class="block text-xs font-medium text-slate-600">Address</label><input id="new-address" name="address" maxlength="500" class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2"></div>
+        {{/if}}
+        <div>
+          <label for="new-status" class="block text-xs font-medium text-slate-600">Status</label>
+          <select id="new-status" name="status" class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2"><option value="active">Active</option><option value="inactive">Inactive</option></select>
+        </div>
+        <div class="flex items-end"><button class="rounded-lg bg-emerald-600 px-4 py-2 text-sm font-semibold text-white hover:bg-emerald-700">Add {{type}}</button></div>
+      </form>
+    </section>
+  {{/if}}
+
+  <section class="mt-6 space-y-3">
+    <h2 class="text-lg font-semibold">Active records</h2>
+    {{#each records}}
+      <article class="rounded-xl border border-slate-200 bg-white p-4 shadow-sm">
+        {{#if @root.isAdmin}}
+          <form method="post" action="/master-data/{{@root.type}}/{{id}}" class="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+            <input type="hidden" name="_csrf" value="{{@root.csrfToken}}">
+            <div><label class="block text-xs text-slate-500">Name</label><input name="name" value="{{name}}" required maxlength="150" class="mt-1 w-full rounded border border-slate-300 px-2 py-1.5"></div>
+            {{#if (eq @root.type 'category')}}
+              <div class="lg:col-span-2"><label class="block text-xs text-slate-500">Description</label><input name="description" value="{{description}}" maxlength="500" class="mt-1 w-full rounded border border-slate-300 px-2 py-1.5"></div>
+            {{/if}}
+            {{#if (eq @root.type 'customer')}}
+              <div><label class="block text-xs text-slate-500">Phone</label><input name="phone" value="{{phone}}" required maxlength="30" class="mt-1 w-full rounded border border-slate-300 px-2 py-1.5"></div>
+              <div><label class="block text-xs text-slate-500">Email</label><input name="email" value="{{email}}" type="email" maxlength="255" class="mt-1 w-full rounded border border-slate-300 px-2 py-1.5"></div>
+              <div class="lg:col-span-2"><label class="block text-xs text-slate-500">Address</label><input name="address" value="{{address}}" maxlength="500" class="mt-1 w-full rounded border border-slate-300 px-2 py-1.5"></div>
+            {{/if}}
+            {{#if (eq @root.type 'supplier')}}
+              <div><label class="block text-xs text-slate-500">Contact</label><input name="contact_person" value="{{contact_person}}" maxlength="150" class="mt-1 w-full rounded border border-slate-300 px-2 py-1.5"></div>
+              <div><label class="block text-xs text-slate-500">Phone</label><input name="phone" value="{{phone}}" maxlength="30" class="mt-1 w-full rounded border border-slate-300 px-2 py-1.5"></div>
+              <div><label class="block text-xs text-slate-500">Email</label><input name="email" value="{{email}}" type="email" maxlength="255" class="mt-1 w-full rounded border border-slate-300 px-2 py-1.5"></div>
+              <div><label class="block text-xs text-slate-500">Address</label><input name="address" value="{{address}}" maxlength="500" class="mt-1 w-full rounded border border-slate-300 px-2 py-1.5"></div>
+            {{/if}}
+            <div><label class="block text-xs text-slate-500">Status</label><select name="status" class="mt-1 w-full rounded border border-slate-300 px-2 py-1.5"><option value="active" {{#if (eq status 'active')}}selected{{/if}}>Active</option><option value="inactive" {{#if (eq status 'inactive')}}selected{{/if}}>Inactive</option></select></div>
+            <div class="flex flex-wrap items-end gap-2">
+              <button class="rounded-lg bg-slate-900 px-3 py-2 text-xs font-semibold text-white">Save</button>
+              <button formaction="/master-data/{{@root.type}}/{{id}}/archive" formmethod="post" formnovalidate onclick="return confirm('Archive this record?');" class="rounded-lg border border-rose-200 px-3 py-2 text-xs text-rose-700">Archive</button>
+            </div>
+          </form>
+        {{else}}
+          <p class="font-medium">{{name}}</p><p class="text-sm text-slate-500">{{status}}</p>
+        {{/if}}
+      </article>
+    {{else}}
+      <p class="rounded-xl border border-slate-200 bg-white p-5 text-sm text-slate-500">No active records found.</p>
+    {{/each}}
+  </section>
+</main>
+{{> footer}}

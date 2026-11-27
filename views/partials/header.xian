@@ -1,33 +1,88 @@
-<header class="app-header">
-  <div class="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-3 px-4 py-3">
-    <a href="/" class="group flex items-center gap-3">
-      <span class="brand-mark transition group-hover:scale-105">KC</span>
-      <span class="leading-tight">
-        <span class="block text-base font-bold text-slate-900">KitChain</span>
-        <span class="block text-[10px] font-semibold uppercase tracking-[0.18em] text-emerald-600">Restaurant OS</span>
-      </span>
-    </a>
-
-    <nav class="flex flex-wrap items-center gap-1.5 text-sm" aria-label="Main navigation">
-      <a class="nav-link" href="/menu">Menu</a>
-      <a class="nav-link" href="/reservations/new">Reservations</a>
-      {{#if isAuthenticated}}
-        {{#if isCashier}}<a class="nav-link" href="/pos">POS</a>{{/if}}
-        {{#if isManager}}<a class="nav-link" href="/hr/employees">HR</a>{{/if}}
-        {{#if isStaff}}<a class="nav-link" href="/inventory">Inventory</a>{{/if}}
-        <a class="nav-link" href="/dashboard">Dashboard</a>
-        {{#unless isManager}}
-          <a class="nav-link" href="/hr/my-attendance">My attendance</a>
-          <a class="nav-link" href="/hr/my-payroll">My payroll</a>
-        {{/unless}}
-        <form method="post" action="/logout" class="inline">
-          <input type="hidden" name="_csrf" value="{{csrfToken}}">
-          <button type="submit" class="btn-secondary ml-1 py-1.5">Log out</button>
-        </form>
-      {{else}}
+{{#if isAuthenticated}}
+  <div class="app-shell">
+    <aside id="app-sidebar" class="app-sidebar" aria-label="Sidebar">
+      <a href="/" class="app-sidebar-brand group flex items-center gap-3">
+        <span class="brand-mark">KC</span>
+        <span class="leading-tight">
+          <span class="block text-base font-bold text-slate-900">KitChain</span>
+          <span class="block text-[10px] font-semibold uppercase tracking-[0.18em] text-emerald-600">Restaurant OS</span>
+        </span>
+      </a>
+      <div class="app-sidebar-user">
+        <span class="block truncate text-sm font-semibold text-slate-800">{{currentUser.full_name}}</span>
+        <span class="label mt-1">{{currentUser.role}}</span>
+      </div>
+      <nav class="app-sidebar-nav" aria-label="Sidebar">
+        <div class="app-sidebar-scroll">
+          {{#each sidebarGroups}}
+            {{#unless pinned}}
+              <section class="app-sidebar-group">
+                <h2 class="label px-3">{{label}}</h2>
+                <div class="mt-1 space-y-1">
+                  {{#each items}}
+                    <a class="nav-link block w-full{{#if active}} bg-emerald-50 text-emerald-700{{/if}}" href="{{href}}" {{#if active}}aria-current="page"{{/if}}>{{label}}</a>
+                  {{/each}}
+                </div>
+              </section>
+            {{/unless}}
+          {{/each}}
+        </div>
+        <div class="app-sidebar-account">
+          {{#each sidebarGroups}}
+            {{#if pinned}}
+              <section>
+                <h2 class="label px-3">{{label}}</h2>
+                <div class="mt-1 space-y-1">
+                  {{#each items}}
+                    {{#if action}}
+                      <form method="{{method}}" action="{{action}}">
+                        <input type="hidden" name="_csrf" value="{{@root.csrfToken}}">
+                        <button type="submit" class="btn-secondary w-full justify-start">{{label}}</button>
+                      </form>
+                    {{else}}
+                      <a class="nav-link block w-full{{#if active}} bg-emerald-50 text-emerald-700{{/if}}" href="{{href}}" {{#if active}}aria-current="page"{{/if}}>{{label}}</a>
+                    {{/if}}
+                  {{/each}}
+                </div>
+              </section>
+            {{/if}}
+          {{/each}}
+        </div>
+      </nav>
+    </aside>
+    <button id="app-sidebar-backdrop" class="app-sidebar-backdrop" type="button" aria-label="Close navigation" hidden></button>
+    <div class="app-shell-content">
+      <div class="app-mobile-topbar">
+        <button id="mobile-sidebar-toggle" class="btn-secondary" type="button" aria-controls="app-sidebar" aria-expanded="false">Menu</button>
+        <a href="/" class="flex items-center gap-3">
+          <span class="brand-mark">KC</span>
+          <span class="leading-tight">
+            <span class="block text-base font-bold text-slate-900">KitChain</span>
+            <span class="block text-[10px] font-semibold uppercase tracking-[0.18em] text-emerald-600">Restaurant OS</span>
+          </span>
+        </a>
+      </div>
+      <div class="app-desktop-topbar">
+        <button id="desktop-sidebar-toggle" class="btn-secondary" type="button" aria-controls="app-sidebar" aria-expanded="true">Collapse navigation</button>
+      </div>
+      <div id="main-content" class="app-main-content" tabindex="-1">
+{{else}}
+  <header class="app-header">
+    <div class="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-3 px-4 py-3">
+      <a href="/" class="group flex items-center gap-3">
+        <span class="brand-mark transition group-hover:scale-105">KC</span>
+        <span class="leading-tight">
+          <span class="block text-base font-bold text-slate-900">KitChain</span>
+          <span class="block text-[10px] font-semibold uppercase tracking-[0.18em] text-emerald-600">Restaurant OS</span>
+        </span>
+      </a>
+      <nav class="flex flex-wrap items-center gap-1.5 text-sm" aria-label="Main navigation">
+        <a class="nav-link" href="/menu">Menu</a>
+        <a class="nav-link" href="/reservations/new">Reservations</a>
         <a class="nav-link" href="/login">Log in</a>
         <a class="btn-primary py-1.5" href="/register">Register</a>
-      {{/if}}
-    </nav>
-  </div>
-</header>
+      </nav>
+    </div>
+  </header>
+  <div id="main-content" class="app-main-content" tabindex="-1">
+{{/if}}

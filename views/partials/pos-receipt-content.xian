@@ -1,0 +1,100 @@
+<section class="rounded-xl border border-slate-200 bg-white p-5 shadow-sm sm:p-6">
+  <div class="flex flex-wrap items-center justify-between gap-3">
+    <div>
+      <p class="text-xs uppercase tracking-wide text-slate-500">Order</p>
+      <p class="font-semibold">{{order.order_number}}</p>
+      <p class="text-xs text-slate-500">{{order.created_at}}</p>
+    </div>
+    <span class="rounded-full px-3 py-1 text-xs font-semibold
+      {{#if (eq order.status 'completed')}}bg-emerald-50 text-emerald-700{{/if}}
+      {{#if (eq order.status 'void')}}bg-rose-50 text-rose-700{{/if}}
+      {{#if (neq order.status 'completed')}}{{#if (neq order.status 'void')}}bg-amber-50 text-amber-700{{/if}}{{/if}}">{{order.status}}</span>
+  </div>
+
+  <dl class="mt-5 grid gap-4 text-sm sm:grid-cols-2">
+    <div>
+      <dt class="text-slate-500">Cashier</dt>
+      <dd class="font-medium">{{#if order.cashier}}{{order.cashier.full_name}}{{else}}—{{/if}}</dd>
+    </div>
+    <div>
+      <dt class="text-slate-500">Customer</dt>
+      <dd class="font-medium">{{#if order.customer}}{{order.customer.name}}{{else}}Walk-in{{/if}}</dd>
+    </div>
+    <div>
+      <dt class="text-slate-500">Channel / type</dt>
+      <dd class="font-medium">{{order.channel}} &middot; {{order.order_type}}</dd>
+    </div>
+    <div>
+      <dt class="text-slate-500">Payment</dt>
+      <dd class="font-medium">
+        {{#if payment}}
+          {{payment.method}}
+          <span class="ml-1 rounded-full px-2 py-0.5 text-xs {{#if (eq payment.status 'verified')}}bg-emerald-50 text-emerald-700{{else}}bg-amber-50 text-amber-700{{/if}}">{{payment.status}}</span>
+        {{else}}—{{/if}}
+      </dd>
+    </div>
+    {{#if payment.cash_tendered}}
+      <div>
+        <dt class="text-slate-500">Cash tendered</dt>
+        <dd class="font-medium">{{currency payment.cash_tendered}}</dd>
+      </div>
+      <div>
+        <dt class="text-slate-500">Change due</dt>
+        <dd class="font-medium">{{currency payment.change_due}}</dd>
+      </div>
+    {{/if}}
+  </dl>
+
+  <div class="mt-6 overflow-hidden rounded-lg border border-slate-200">
+    <h3 class="border-b border-slate-200 px-4 py-3 font-semibold">Items</h3>
+    <div class="overflow-x-auto">
+      <table class="w-full text-sm">
+        <thead class="bg-slate-50 text-left text-xs uppercase tracking-wide text-slate-500">
+          <tr><th class="px-4 py-3">Product</th><th class="px-4 py-3 text-right">Qty</th><th class="px-4 py-3 text-right">Unit price</th><th class="px-4 py-3 text-right">Subtotal</th></tr>
+        </thead>
+        <tbody class="divide-y divide-slate-100">
+          {{#each items}}
+            <tr>
+              <td class="px-4 py-3 font-medium">{{product_name}}</td>
+              <td class="px-4 py-3 text-right">{{quantity}}</td>
+              <td class="px-4 py-3 text-right">{{currency unit_price}}</td>
+              <td class="px-4 py-3 text-right">{{currency subtotal}}</td>
+            </tr>
+          {{else}}
+            <tr><td class="px-4 py-4 text-slate-500" colspan="4">No items recorded.</td></tr>
+          {{/each}}
+        </tbody>
+        <tfoot class="border-t border-slate-200 bg-slate-50 text-sm">
+          <tr><td class="px-4 py-2" colspan="3">Subtotal</td><td class="px-4 py-2 text-right">{{currency order.subtotal}}</td></tr>
+          <tr><td class="px-4 py-2" colspan="3">Tax</td><td class="px-4 py-2 text-right">{{currency order.tax}}</td></tr>
+          <tr><td class="px-4 py-2" colspan="3">Discount</td><td class="px-4 py-2 text-right">{{currency order.discount}}</td></tr>
+          <tr class="font-bold"><td class="px-4 py-3" colspan="3">Total</td><td class="px-4 py-3 text-right text-emerald-700">{{currency order.total_amount}}</td></tr>
+        </tfoot>
+      </table>
+    </div>
+  </div>
+
+  {{#if order.notes}}
+    <div class="mt-4 rounded-lg bg-slate-50 p-4 text-sm">
+      <h3 class="font-semibold">Notes</h3>
+      <p class="mt-1 whitespace-pre-line text-slate-600">{{order.notes}}</p>
+    </div>
+  {{/if}}
+
+  {{#if @root.isAdmin}}
+    {{#if canVoid}}
+      <form method="post" action="/pos/void/{{order.id}}" class="mt-4 flex flex-wrap items-center justify-between gap-3 rounded-lg border border-rose-200 bg-rose-50 p-4" onsubmit="return confirm('Void this sale and restore stock?');">
+        <input type="hidden" name="_csrf" value="{{@root.csrfToken}}">
+        <p class="text-sm text-rose-800">Voiding restores stock and rejects the payment.</p>
+        <button type="submit" class="rounded-lg bg-rose-600 px-4 py-2 text-sm font-semibold text-white hover:bg-rose-700">Void sale</button>
+      </form>
+    {{/if}}
+    {{#if (eq order.status 'void')}}
+      <form method="post" action="/pos/restore/{{order.id}}" class="mt-4 flex flex-wrap items-center justify-between gap-3 rounded-lg border border-amber-200 bg-amber-50 p-4" onsubmit="return confirm('Restore this sale and deduct stock again?');">
+        <input type="hidden" name="_csrf" value="{{@root.csrfToken}}">
+        <p class="text-sm text-amber-900">Restoring deducts the items from current stock.</p>
+        <button type="submit" class="rounded-lg bg-amber-600 px-4 py-2 text-sm font-semibold text-white hover:bg-amber-700">Restore sale</button>
+      </form>
+    {{/if}}
+  {{/if}}
+</section>

@@ -14,15 +14,15 @@
         <div class="mt-4 grid gap-4 sm:grid-cols-2">
           <div>
             <label class="block text-sm font-medium" for="name">Full name</label>
-            <input class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2" id="name" name="name" value="{{customer.name}}" required>
+            <input class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2" id="name" name="name" value="{{#if customer}}{{customer.name}}{{else}}{{currentUser.full_name}}{{/if}}" required>
           </div>
           <div>
             <label class="block text-sm font-medium" for="phone">Phone number</label>
-            <input class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2" id="phone" name="phone" value="{{customer.phone}}" required>
+            <input class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2" id="phone" name="phone" value="{{#if customer}}{{customer.phone}}{{else}}{{currentUser.phone}}{{/if}}" required>
           </div>
           <div class="sm:col-span-2">
-            <label class="block text-sm font-medium" for="email">Email address <span class="text-slate-400">(optional)</span></label>
-            <input class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2" id="email" name="email" type="email" value="{{customer.email}}">
+            <label class="block text-sm font-medium" for="email">Verified account email</label>
+            <input class="mt-1 w-full rounded-lg border border-slate-300 bg-slate-100 px-3 py-2" id="email" type="email" value="{{currentUser.email}}" readonly>
           </div>
         </div>
       </section>
@@ -39,7 +39,7 @@
           </div>
           <div>
             <label class="block text-sm font-medium" for="deliveryAddress">Delivery address <span class="text-slate-400">(required for delivery)</span></label>
-            <input class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2" id="deliveryAddress" name="deliveryAddress" placeholder="Street, city, landmarks">
+            <input class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2" id="deliveryAddress" name="deliveryAddress" minlength="8" placeholder="Street, city, landmarks">
           </div>
         </div>
       </section>
@@ -50,25 +50,22 @@
           <div>
             <label class="block text-sm font-medium" for="paymentMethod">Payment method</label>
             <select class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2" id="paymentMethod" name="paymentMethod" required>
-              <option value="cash">Cash</option>
               <option value="gcash">GCash</option>
               <option value="cash_on_delivery">Cash on delivery</option>
             </select>
           </div>
           <div>
-            <label class="block text-sm font-medium" for="referenceCode">GCash reference code <span class="text-slate-400">(optional)</span></label>
-            <input class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2" id="referenceCode" name="referenceCode" placeholder="Reference number">
+            <label class="block text-sm font-medium" for="referenceCode">GCash reference code <span class="text-slate-400">(required for GCash)</span></label>
+            <input class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2" id="referenceCode" name="referenceCode" maxlength="100" placeholder="Reference number">
           </div>
         </div>
         <div class="mt-4">
-          <label class="block text-sm font-medium" for="receiptFile">GCash payment receipt <span class="text-slate-400">(required for GCash)</span></label>
+          <label class="block text-sm font-medium" for="receiptFile">GCash payment receipt <span class="text-slate-400">(optional)</span></label>
           <input class="mt-1 w-full text-sm" id="receiptFile" name="receiptFile" type="file" accept="image/jpeg,image/png,image/webp,image/gif">
           <p class="mt-1 text-xs text-slate-500">JPG, PNG, WEBP or GIF, up to 5 MB.</p>
-          {{#if storeSettings.gcash_number}}
-            <p class="mt-2 text-xs text-slate-600">Pay to {{storeSettings.gcash_account_name}} · {{storeSettings.gcash_number}}</p>
-          {{else}}
-            <p class="mt-2 text-xs text-slate-600">Pay to {{storeSettings.gcash_account_name}} using the official GCash QR code at the counter.</p>
-          {{/if}}
+          <p class="mt-2 text-xs text-slate-600">Pay to {{storeSettings.gcash_account_name}}{{#if storeSettings.gcash_number}} · {{storeSettings.gcash_number}}{{/if}}</p>
+          {{#if storeSettings.gcash_qr_image}}<img class="mt-3 h-40 w-40 rounded-lg border object-contain" src="/payment-assets/gcash-qr" alt="GCash payment QR code">{{/if}}
+          <p class="mt-2 text-sm font-medium">Exact amount: ₱<span id="gcash-amount">{{estimatedTotals.total}}</span></p>
         </div>
       </section>
 
@@ -97,10 +94,46 @@
       </ul>
       <div class="mt-4 flex justify-between border-t border-slate-200 pt-4 font-semibold">
         <span>Total</span>
-        <span class="text-emerald-700">{{currency subtotal}}</span>
+        <span class="text-emerald-700">₱<span id="checkout-total">{{estimatedTotals.total}}</span></span>
       </div>
+      <dl class="mt-4 space-y-2 border-t border-slate-100 pt-4 text-sm">
+        <div class="flex justify-between"><dt>Subtotal</dt><dd>{{currency subtotal}}</dd></div>
+        <div class="flex justify-between"><dt>Tax</dt><dd>{{currency estimatedTotals.tax}}</dd></div>
+        <div class="flex justify-between"><dt>Service charge</dt><dd>{{currency estimatedTotals.serviceCharge}}</dd></div>
+        <div class="flex justify-between"><dt>Delivery fee (delivery only)</dt><dd>₱{{deliveryFee}}</dd></div>
+      </dl>
       <a href="/cart" class="mt-4 inline-block text-sm text-slate-500 hover:underline">Edit cart</a>
     </aside>
   </div>
 </main>
+<script>
+  (() => {
+    const type = document.getElementById("orderType");
+    const total = document.getElementById("checkout-total");
+    const gcashAmount = document.getElementById("gcash-amount");
+    if (!type || !total) return;
+    const cents = (value) => {
+      const [whole, fraction = ""] = String(value).split(".");
+      return BigInt(whole) * 100n + BigInt(fraction.padEnd(2, "0").slice(0, 2));
+    };
+    const format = (amount) => `${amount / 100n}.${String(amount % 100n).padStart(2, "0")}`;
+    const basisPoints = (value) => {
+      const [whole, fraction = ""] = String(value).split(".");
+      return Number(whole) * 10000 + Number(fraction.padEnd(4, "0").slice(0, 4));
+    };
+    const subtotal = cents("{{subtotal}}");
+    const rate = basisPoints("{{estimatedTotals.taxRate}}");
+    const serviceCharge = cents("{{estimatedTotals.serviceCharge}}");
+    const deliveryFee = cents("{{deliveryFee}}");
+    const refresh = () => {
+      const tax = (subtotal * BigInt(rate) + 5000n) / 10000n;
+      const fee = type.value === "delivery" ? deliveryFee : 0n;
+      const amount = format(subtotal + tax + serviceCharge + fee);
+      total.textContent = amount;
+      if (gcashAmount) gcashAmount.textContent = amount;
+    };
+    type.addEventListener("change", refresh);
+    refresh();
+  })();
+</script>
 {{> footer}}

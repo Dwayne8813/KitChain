@@ -1,0 +1,46 @@
+{{> head}}
+{{> header}}
+<main class="mx-auto max-w-7xl px-4 py-10">
+  <div class="flex flex-wrap items-center justify-between gap-3">
+    <div>
+      <h1 class="text-2xl font-bold">Archive center</h1>
+      <p class="mt-2 text-sm text-slate-600">Restore records or permanently delete records that are no longer referenced by history.</p>
+    </div>
+  </div>
+  {{> flash}}
+
+  <form method="get" action="/master-data/archive" class="mt-5 flex max-w-xl gap-2">
+    <label class="sr-only" for="archive-query">Search archived records</label>
+    <input class="min-w-0 flex-1 rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm" id="archive-query" name="q" value="{{query}}" placeholder="Search name, SKU, phone, or email">
+    <button class="rounded-lg bg-emerald-600 px-4 py-2 text-sm font-medium text-white hover:bg-emerald-700" type="submit">Search</button>
+  </form>
+
+  {{#each groups}}
+    <section class="mt-7">
+      <h2 class="mb-3 text-lg font-semibold">{{label}}</h2>
+      <div class="space-y-2">
+        {{#each records}}
+          <article class="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-slate-200 bg-white p-4 shadow-sm">
+            <div>
+              <p class="font-medium">{{name}}</p>
+              <p class="text-xs text-slate-500">{{#if sku}}{{sku}} · {{/if}}{{#if phone}}{{phone}} · {{/if}}{{status}}</p>
+            </div>
+            <div class="flex flex-wrap gap-2">
+              <form method="post" action="/master-data/archive/{{@../type}}/{{id}}/restore" onsubmit="return confirm('Restore this record?');">
+                <input type="hidden" name="_csrf" value="{{@root.csrfToken}}">
+                <button class="rounded-lg border border-emerald-200 px-3 py-2 text-sm font-medium text-emerald-700">Restore</button>
+              </form>
+              <form method="post" action="/master-data/archive/{{@../type}}/{{id}}/delete" onsubmit="return confirm('Permanently delete this record? This cannot be undone.');">
+                <input type="hidden" name="_csrf" value="{{@root.csrfToken}}">
+                <button class="rounded-lg bg-rose-600 px-3 py-2 text-sm font-medium text-white">Permanent delete</button>
+              </form>
+            </div>
+          </article>
+        {{else}}
+          <p class="rounded-xl border border-slate-200 bg-white p-4 text-sm text-slate-500">No archived {{label}}.</p>
+        {{/each}}
+      </div>
+    </section>
+  {{/each}}
+</main>
+{{> footer}}

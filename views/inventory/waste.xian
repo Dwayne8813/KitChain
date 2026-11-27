@@ -1,17 +1,13 @@
 {{> head}}
 {{> header}}
-{{> flash}}
 <main class="mx-auto max-w-7xl px-4 py-10">
-  <div class="flex flex-wrap items-start justify-between gap-4">
+  <div class="flex flex-wrap items-center justify-between gap-3">
     <div>
       <h1 class="text-2xl font-bold">Waste log</h1>
       <p class="mt-2 text-slate-600">Spoilage and waste history.</p>
     </div>
-    <nav class="flex flex-wrap gap-2 text-sm">
-      <a class="rounded-md border border-slate-300 bg-white px-3 py-2 hover:bg-slate-50" href="/inventory">Inventory</a>
-      <a class="rounded-md border border-slate-300 bg-white px-3 py-2 hover:bg-slate-50" href="/inventory/movements">Movements</a>
-    </nav>
   </div>
+  {{> flash}}
 
   <section class="mt-6 grid gap-4 sm:grid-cols-3">
     <div class="rounded-xl bg-white p-5 shadow-sm sm:col-span-1">

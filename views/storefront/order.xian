@@ -1,81 +1,92 @@
 {{> head}}
 {{> header}}
 <main class="mx-auto max-w-5xl px-4 py-10">
-  {{> flash}}
   <div class="flex flex-wrap items-center justify-between gap-3">
     <div>
       <p class="text-sm text-slate-500">Order details</p>
       <h1 class="text-2xl font-bold text-slate-900">{{order.order_number}}</h1>
     </div>
-    <a href="/orders" class="rounded-lg border border-slate-300 bg-white px-4 py-2 text-sm hover:bg-slate-50">Back to orders</a>
   </div>
+  {{> flash}}
 
-  <section class="mt-6 grid gap-4 sm:grid-cols-3">
-    <div class="rounded-xl border border-slate-200 bg-white p-5">
+  <div class="mt-6 grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_18rem]">
+    <aside class="order-1 space-y-4 lg:order-2">
+      <div class="rounded-xl border border-slate-200 bg-white p-5">
       <p class="text-xs uppercase tracking-wide text-slate-500">Status</p>
       <p class="mt-2"><span class="rounded-full px-2 py-1 text-xs font-medium {{order.statusClass}}">{{order.status}}</span></p>
-    </div>
-    <div class="rounded-xl border border-slate-200 bg-white p-5">
+      </div>
+      <div class="rounded-xl border border-slate-200 bg-white p-5">
       <p class="text-xs uppercase tracking-wide text-slate-500">Channel / type</p>
       <p class="mt-2 capitalize text-slate-800">{{order.channel}} · {{order.order_type}}</p>
-    </div>
-    <div class="rounded-xl border border-slate-200 bg-white p-5">
+      </div>
+      <div class="rounded-xl border border-slate-200 bg-white p-5">
       <p class="text-xs uppercase tracking-wide text-slate-500">Payment</p>
       {{#if order.payment}}
         <p class="mt-2 capitalize text-slate-800">{{order.payment.method}} · {{order.payment.status}}</p>
       {{else}}
         <p class="mt-2 text-slate-600">Payment details unavailable</p>
       {{/if}}
+      </div>
+
+      {{#if canCancel}}
+        <form method="post" action="/orders/{{order.id}}/cancel" onsubmit="return confirm('Cancel this order?');">
+          <input type="hidden" name="_csrf" value="{{csrfToken}}">
+          <button class="rounded-lg border border-rose-300 px-4 py-2 text-sm text-rose-700 hover:bg-rose-50" type="submit">Cancel pending order</button>
+        </form>
+      {{/if}}
+    </aside>
+
+    <div class="order-2 space-y-4 lg:order-1">
+      {{#if order.delivery_address}}
+        <section class="rounded-xl border border-slate-200 bg-white p-5">
+          <p class="text-xs uppercase tracking-wide text-slate-500">Delivery address</p>
+          <p class="mt-2 text-slate-800">{{order.delivery_address}}</p>
+          {{#if order.contact_number}}<p class="mt-1 text-sm text-slate-600">{{order.contact_number}}</p>{{/if}}
+        </section>
+      {{/if}}
+
+      <section class="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm">
+        <h2 class="border-b border-slate-100 px-5 py-4 text-lg font-semibold">Items</h2>
+        <div class="overflow-x-auto">
+          <table class="w-full text-left text-sm">
+            <thead class="bg-slate-50 text-xs uppercase tracking-wide text-slate-500">
+              <tr>
+                <th class="px-5 py-3">Item</th>
+                <th class="px-5 py-3">Unit price</th>
+                <th class="px-5 py-3">Quantity</th>
+                <th class="px-5 py-3 text-right">Subtotal</th>
+              </tr>
+            </thead>
+            <tbody class="divide-y divide-slate-100">
+              {{#each order.items}}
+                <tr>
+                  <td class="px-5 py-4 font-medium text-slate-900">{{product_name}}</td>
+                  <td class="px-5 py-4">{{currency unit_price}}</td>
+                  <td class="px-5 py-4">{{quantity}}</td>
+                  <td class="px-5 py-4 text-right">{{currency subtotal}}</td>
+                </tr>
+              {{/each}}
+            </tbody>
+          </table>
+        </div>
+        <div class="border-t border-slate-100 px-5 py-4 text-right">
+          <p class="text-sm text-slate-600">Subtotal {{currency order.subtotal}}</p>
+          {{#if order.discount}}<p class="text-sm text-slate-600">Discount -{{currency order.discount}}</p>{{/if}}
+          {{#if order.tax}}<p class="text-sm text-slate-600">Tax {{currency order.tax}}</p>{{/if}}
+          {{#if order.delivery_fee}}<p class="text-sm text-slate-600">Delivery fee {{currency order.delivery_fee}}</p>{{/if}}
+          {{#if order.service_charge}}<p class="text-sm text-slate-600">Service charge {{currency order.service_charge}}</p>{{/if}}
+          <p class="mt-2 text-lg font-bold text-emerald-700">Total {{currency order.total_amount}}</p>
+        </div>
+      </section>
+
+      {{#if order.notes}}
+        <section class="rounded-xl border border-slate-200 bg-white p-5">
+          <p class="text-xs uppercase tracking-wide text-slate-500">Notes</p>
+          <p class="mt-2 whitespace-pre-line text-sm text-slate-700">{{order.notes}}</p>
+        </section>
+      {{/if}}
     </div>
-  </section>
+  </div>
 
-  {{#if order.delivery_address}}
-    <section class="mt-4 rounded-xl border border-slate-200 bg-white p-5">
-      <p class="text-xs uppercase tracking-wide text-slate-500">Delivery address</p>
-      <p class="mt-2 text-slate-800">{{order.delivery_address}}</p>
-      {{#if order.contact_number}}<p class="mt-1 text-sm text-slate-600">{{order.contact_number}}</p>{{/if}}
-    </section>
-  {{/if}}
-
-  <section class="mt-6 overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm">
-    <h2 class="border-b border-slate-100 px-5 py-4 text-lg font-semibold">Items</h2>
-    <table class="w-full text-left text-sm">
-      <thead class="bg-slate-50 text-xs uppercase tracking-wide text-slate-500">
-        <tr>
-          <th class="px-5 py-3">Item</th>
-          <th class="px-5 py-3">Unit price</th>
-          <th class="px-5 py-3">Quantity</th>
-          <th class="px-5 py-3 text-right">Subtotal</th>
-        </tr>
-      </thead>
-      <tbody class="divide-y divide-slate-100">
-        {{#each order.items}}
-          <tr>
-            <td class="px-5 py-4 font-medium text-slate-900">{{product_name}}</td>
-            <td class="px-5 py-4">{{currency unit_price}}</td>
-            <td class="px-5 py-4">{{quantity}}</td>
-            <td class="px-5 py-4 text-right">{{currency subtotal}}</td>
-          </tr>
-        {{/each}}
-      </tbody>
-    </table>
-    <div class="border-t border-slate-100 px-5 py-4 text-right">
-      <p class="text-sm text-slate-600">Subtotal {{currency order.subtotal}}</p>
-      {{#if order.discount}}<p class="text-sm text-slate-600">Discount -{{currency order.discount}}</p>{{/if}}
-      {{#if order.tax}}<p class="text-sm text-slate-600">Tax {{currency order.tax}}</p>{{/if}}
-      <p class="mt-2 text-lg font-bold text-emerald-700">Total {{currency order.total_amount}}</p>
-    </div>
-  </section>
-
-  {{#if order.notes}}
-    <section class="mt-4 rounded-xl border border-slate-200 bg-white p-5">
-      <p class="text-xs uppercase tracking-wide text-slate-500">Notes</p>
-      <p class="mt-2 whitespace-pre-line text-sm text-slate-700">{{order.notes}}</p>
-    </section>
-  {{/if}}
-
-  {{#if isStaff}}
-    <p class="mt-6"><a class="text-sm text-emerald-700 hover:underline" href="/admin/orders">Open order management</a></p>
-  {{/if}}
 </main>
 {{> footer}}

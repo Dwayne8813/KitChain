@@ -20,7 +20,7 @@
         </div>
         <div>
           <label class="block text-sm font-medium" for="guestCount">Guest count <span class="text-slate-400">(catering)</span></label>
-          <input class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2" id="guestCount" name="guestCount" type="number" min="1" max="9999">
+          <input class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2" id="guestCount" name="guestCount" type="number" min="1" max="10000">
         </div>
       </div>
     </section>
@@ -38,7 +38,7 @@
         </div>
         <div class="sm:col-span-2">
           <label class="block text-sm font-medium" for="email">Email address <span class="text-slate-400">(optional)</span></label>
-          <input class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2" id="email" name="email" type="email" value="{{customer.email}}">
+          <input class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2" id="email" name="email" type="email" value="{{customer.email}}" required>
         </div>
       </div>
     </section>
