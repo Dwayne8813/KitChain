@@ -1,0 +1,92 @@
+<form method="post" enctype="multipart/form-data" action="{{#if product}}/inventory/edit/{{product.id}}{{else}}/inventory/add{{/if}}" data-image-form data-modal-form="{{#if isModal}}true{{else}}false{{/if}}" class="{{#if isModal}}space-y-5{{else}}card mt-6 space-y-6 p-6{{/if}}">
+  <input type="hidden" name="_csrf" value="{{@root.csrfToken}}">
+
+  {{#if product}}
+    {{#if product.image_url}}
+      <div>
+        <p class="label">Current image</p>
+        <img class="mt-2 h-32 w-32 rounded-xl border border-slate-200 object-cover" src="{{product.image_url}}" alt="{{product.name}}">
+      </div>
+    {{/if}}
+  {{/if}}
+
+  <div class="grid gap-5 sm:grid-cols-2">
+    <div class="sm:col-span-2">
+      <label class="label" for="name">Product name <span class="text-rose-600">*</span></label>
+      <input class="input mt-1" id="name" name="name" value="{{values.name}}" placeholder="e.g. Chicken Sandwich" required>
+    </div>
+
+    <div>
+      <label class="label" for="category_id">Category <span class="text-rose-600">*</span></label>
+      <select class="input mt-1" id="category_id" name="category_id" required>
+        <option value="">Select an active category</option>
+        {{#each categories}}
+          <option value="{{id}}" {{#if (eq ../values.category_id id)}}selected{{/if}}>{{name}}</option>
+        {{/each}}
+      </select>
+    </div>
+
+    <div>
+      <label class="label" for="sku">SKU</label>
+      <input class="input mt-1" id="sku" name="sku" value="{{values.sku}}" placeholder="Generated automatically">
+      <p class="mt-1 text-xs text-slate-500">A product code used to identify this item. Leave blank and KitChain will create one.</p>
+    </div>
+
+    <div>
+      <label class="label" for="price">Price <span class="text-rose-600">*</span></label>
+      <input class="input mt-1" id="price" name="price" type="number" min="0" step="0.01" value="{{values.price}}" required>
+      <p class="mt-1 text-xs text-slate-500">Selling price per unit.</p>
+    </div>
+
+    <div>
+      <label class="label" for="cost">Cost</label>
+      <input class="input mt-1" id="cost" name="cost" type="number" min="0" step="0.01" value="{{values.cost}}" placeholder="0.00">
+      <p class="mt-1 text-xs text-slate-500">Purchase cost per unit.</p>
+    </div>
+
+    <div>
+      <label class="label" for="amount">Stock amount</label>
+      <input class="input mt-1" id="amount" name="amount" type="number" min="0" step="1" value="{{values.amount}}" placeholder="0">
+      <p class="mt-1 text-xs text-slate-500">Whole numbers only. Orders reduce this amount automatically.</p>
+    </div>
+
+    <div>
+      <label class="label" for="reorder_level">Reorder level</label>
+      <input class="input mt-1" id="reorder_level" name="reorder_level" type="number" min="0" step="1" value="{{values.reorder_level}}" placeholder="0">
+      <p class="mt-1 text-xs text-slate-500">Dashboard low-stock alert threshold.</p>
+    </div>
+
+    <div>
+      <label class="label" for="expiry_date">Expiration date</label>
+      <input class="input mt-1" id="expiry_date" name="expiry_date" type="date" value="{{values.expiry_date}}">
+      <p class="mt-1 text-xs text-slate-500">Optional, for perishable items.</p>
+    </div>
+
+    <div class="flex items-end">
+      <label class="inline-flex items-center gap-2 text-sm">
+        <input type="checkbox" name="availability" value="on" {{#if values.availability}}checked{{/if}} class="h-4 w-4 rounded border-slate-300 text-emerald-600">
+        Available for sale
+      </label>
+    </div>
+  </div>
+
+  <div>
+    <label class="label" for="description">Description</label>
+    <textarea class="input mt-1" id="description" name="description" rows="3" placeholder="Optional details about this product">{{values.description}}</textarea>
+  </div>
+
+  <div>
+    <label class="label" for="image">Product image</label>
+    <input class="mt-1 block w-full text-sm text-slate-600 file:mr-3 file:rounded-xl file:border-0 file:bg-emerald-600 file:px-3 file:py-2 file:text-white hover:file:bg-emerald-700" id="image" name="image" type="file" accept="image/jpeg,image/png,image/webp,image/gif">
+    <p class="mt-1 text-xs text-slate-500">JPG, PNG, WEBP or GIF, up to 5 MB. Leave empty to keep the current image.</p>
+  </div>
+
+  <div class="flex flex-wrap items-center gap-3 border-t border-slate-200 pt-5">
+    <button type="submit" class="btn-primary">{{#if product}}Save changes{{else}}Add product{{/if}}</button>
+    {{#if isModal}}
+      <button type="button" class="btn-secondary" data-close-add-product>Cancel</button>
+    {{else}}
+      <a class="btn-secondary" href="/inventory">Cancel</a>
+    {{/if}}
+  </div>
+</form>

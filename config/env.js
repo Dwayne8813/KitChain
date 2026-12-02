@@ -90,6 +90,6 @@ export const config = Object.freeze({
   gcash: Object.freeze({
     accountName: process.env.GCASH_ACCOUNT_NAME || "KitChain",
     number: process.env.GCASH_NUMBER || "",
-    qrImage: process.env.GCASH_QR_IMAGE || "servesync-gcash.png"
+    qrImage: process.env.GCASH_QR_IMAGE || ""
   })
 });

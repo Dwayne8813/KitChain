@@ -15,9 +15,10 @@ import {
 import { requireAdmin, requireManager, requirePosUser } from "../../middleware/auth.js";
 import { asyncRoute } from "../../middleware/error.js";
 import { createOrder, findOrCreateCustomer } from "../../services/checkout.js";
-import { buildSalesReport, parsePosItems, receiveStock, restoreOrder, voidOrder } from "../../services/pos.js";
+import { buildSalesReport, canVoidOrder, parsePosItems, receiveStock, restoreOrder, voidOrder } from "../../services/pos.js";
 import { config } from "../../config/env.js";
 import { localDate, localMidnightUtc, addLocalDays } from "../../utils/timezone.js";
+import { formatDashboardDate } from "../../services/dashboard.js";
 
 const router = Router();
 router.use((req, res, next) => {
@@ -28,7 +29,6 @@ router.use((req, res, next) => {
 const PRODUCT_LIMIT = 500;
 const REPORT_PAGE_SIZE = 25;
 const PAYMENT_METHODS = new Set(["cash", "card", "digital", "gcash", "cash_on_delivery"]);
-const VOIDABLE_STATUSES = new Set(["completed", "approved", "ready"]);
 
 function clean(value, max = 150) {
   return String(value ?? "").trim().slice(0, max);
@@ -181,7 +181,7 @@ function receiptView(order) {
     order,
     items: order.items || [],
     payment: order.payment || null,
-    canVoid: VOIDABLE_STATUSES.has(order.status)
+    canVoid: canVoidOrder(order.status)
   };
 }
 
@@ -278,11 +278,8 @@ router.get("/reports", ...requirePosUser, asyncRoute(async (req, res) => {
       const order = plain(record);
       return {
         ...order,
-        displayCreatedAt: new Intl.DateTimeFormat("en-PH", {
-          timeZone: config.timezone,
-          dateStyle: "medium",
-          timeStyle: "short"
-        }).format(new Date(order.created_at))
+        displayCreatedAt: formatDashboardDate(order.created_at),
+        canVoid: canVoidOrder(order.status)
       };
     }),
     pagination: {
@@ -442,7 +439,7 @@ router.get("/receipt/:id", ...requirePosUser, asyncRoute(async (req, res) => {
   return res.redirect(`/pos?receipt=${order.id}`);
 }));
 
-router.post("/void/:id", ...requireAdmin, asyncRoute(async (req, res) => {
+router.post("/void/:id", ...requirePosUser, asyncRoute(async (req, res) => {
   const id = Number(req.params.id);
   try {
     const order = await voidOrder({ orderId: id, performedBy: req.user.id, req });

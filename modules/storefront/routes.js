@@ -22,7 +22,7 @@ import { getStorefrontSettings } from "../../models/system.js";
 import { requireAdmin, requireAuth, requireCustomer, requireStaff } from "../../middleware/auth.js";
 import { asyncRoute } from "../../middleware/error.js";
 import { uploadReceipt } from "../../middleware/upload.js";
-import { PAYMENT_ASSET_DIR, RECEIPT_DIR } from "../../config/paths.js";
+import { RECEIPT_DIR, resolvePaymentAsset } from "../../config/paths.js";
 import { calculateOrderTotals, createOrder } from "../../services/checkout.js";
 import {
   addToCart,
@@ -257,11 +257,9 @@ router.get(
   requireAuth,
   asyncRoute(async (_req, res) => {
     const settings = await getStorefrontSettings();
-    const filename = path.basename(settings.gcash_qr_image || "");
-    if (!filename || filename !== settings.gcash_qr_image || filename.includes("..")) {
-      return notFound(res, "The GCash QR image is not configured.");
-    }
-    return res.sendFile(path.join(PAYMENT_ASSET_DIR, filename), {
+    const filePath = resolvePaymentAsset(settings.gcash_qr_image);
+    if (!filePath) return notFound(res, "The GCash QR image is not configured.");
+    return res.sendFile(filePath, {
       headers: { "Cache-Control": "private, no-store", "X-Content-Type-Options": "nosniff" }
     });
   })
@@ -370,6 +368,14 @@ router.post(
   asyncRoute(async (req, res) => {
     try {
       await addToCart(req.user.id, req.body.productId, req.body.quantity ?? 1);
+      await writeAudit({
+        req,
+        userId: req.user.id,
+        action: "CART_ITEM_ADDED",
+        entityType: "Product",
+        entityId: parseId(req.body.productId) || null,
+        details: { quantity: req.body.quantity ?? 1 }
+      });
       req.flash("success_msg", "Added to your cart.");
       return res.redirect(`/menu/${parseId(req.body.productId) || ""}`);
     } catch (error) {
@@ -384,6 +390,14 @@ router.post(
   asyncRoute(async (req, res) => {
     try {
       await updateCart(req.user.id, req.body.productId, req.body.quantity);
+      await writeAudit({
+        req,
+        userId: req.user.id,
+        action: "CART_ITEM_UPDATED",
+        entityType: "Product",
+        entityId: parseId(req.body.productId) || null,
+        details: { quantity: req.body.quantity }
+      });
       req.flash("success_msg", "Cart updated.");
       return res.redirect("/cart");
     } catch (error) {
@@ -398,6 +412,13 @@ router.post(
   asyncRoute(async (req, res) => {
     try {
       await removeFromCart(req.user.id, req.body.productId);
+      await writeAudit({
+        req,
+        userId: req.user.id,
+        action: "CART_ITEM_REMOVED",
+        entityType: "Product",
+        entityId: parseId(req.body.productId) || null
+      });
       req.flash("success_msg", "Item removed from your cart.");
       return res.redirect("/cart");
     } catch (error) {
@@ -421,10 +442,6 @@ router.get(
       req.flash("error_msg", "Remove unavailable items from your cart before checkout.");
       return res.redirect("/cart");
     }
-    if (!req.user.email_verified_at) {
-      req.flash("error_msg", "Verify your email address before checkout.");
-      return res.redirect("/account");
-    }
     const [customer, storeSettings] = await Promise.all([
       Customer.findOne({ where: { user_id: req.user.id } }),
       getStorefrontSettings()
@@ -438,6 +455,7 @@ router.get(
       ...view,
       customer,
       storeSettings,
+      gcashQrAvailable: Boolean(resolvePaymentAsset(storeSettings.gcash_qr_image)),
       estimatedTotals,
       deliveryFee: config.ecommerce.deliveryFee
     });
@@ -491,8 +509,8 @@ router.post(
     try {
       ({ order } = await sequelize.transaction(async (transaction) => {
         const user = await User.findByPk(req.user.id, { transaction, lock: transaction.LOCK.UPDATE });
-        if (!user || user.status !== "active" || !user.email_verified_at) {
-          throw new Error("Verify your email address before checkout.");
+        if (!user || user.status !== "active") {
+          throw new Error("Your account is not active. Please contact support.");
         }
         const cart = await Cart.findOne({
           where: { user_id: user.id, status: "active" },

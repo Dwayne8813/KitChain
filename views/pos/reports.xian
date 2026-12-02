@@ -99,6 +99,7 @@
             <th class="px-4 py-3 text-right">Subtotal</th><th class="px-4 py-3 text-right">Tax</th>
             <th class="px-4 py-3 text-right">Discount</th><th class="px-4 py-3 text-right">Total</th>
             <th class="px-4 py-3">Payment</th><th class="px-4 py-3">Cashier</th><th class="px-4 py-3">Status</th>
+            <th class="px-4 py-3">Action</th>
           </tr>
         </thead>
         <tbody class="divide-y divide-slate-100">
@@ -114,9 +115,19 @@
               <td class="px-4 py-3">{{payment.method}}</td>
               <td class="px-4 py-3">{{cashier.full_name}}</td>
               <td class="px-4 py-3">{{status}}</td>
+              <td class="px-4 py-3">
+                {{#if canVoid}}
+                  <form method="post" action="/pos/void/{{id}}" onsubmit="return confirm('Void this sale and restore stock?');">
+                    <input type="hidden" name="_csrf" value="{{@root.csrfToken}}">
+                    <button type="submit" class="rounded-lg border border-rose-200 px-2 py-1 text-xs font-semibold text-rose-700 hover:bg-rose-50">Void</button>
+                  </form>
+                {{else}}
+                  <span class="text-xs text-slate-400">—</span>
+                {{/if}}
+              </td>
             </tr>
           {{else}}
-            <tr><td class="px-5 py-8 text-center text-slate-500" colspan="10">No transactions match these filters.</td></tr>
+            <tr><td class="px-5 py-8 text-center text-slate-500" colspan="11">No transactions match these filters.</td></tr>
           {{/each}}
         </tbody>
       </table>

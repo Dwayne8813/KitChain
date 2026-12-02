@@ -53,6 +53,7 @@ console.log(`LOGIN POST -> ${login.status} ${login.headers.get("location") || ""
 const protectedPaths = [
   "/dashboard",
   "/pos",
+  "/pos/reports",
   "/reservations",
   "/reservations/new",
   "/hr/employees",
@@ -62,7 +63,6 @@ const protectedPaths = [
   "/admin/users",
   "/admin/settings",
   "/audit",
-  "/notifications",
   "/orders",
   "/requests"
 ];

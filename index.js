@@ -7,6 +7,7 @@ import flash from "connect-flash";
 import hbs from "hbs";
 import { config } from "./config/env.js";
 import { PUBLIC_DIR, VIEWS_DIR, PARTIALS_DIR } from "./config/paths.js";
+import { actionAudit } from "./middleware/actionAudit.js";
 import { csrfProtection } from "./middleware/csrf.js";
 import { loadCurrentUser } from "./middleware/auth.js";
 import { loadNavigation } from "./middleware/navigation.js";
@@ -57,6 +58,7 @@ app.use(
 );
 
 app.use(flash());
+app.use(actionAudit);
 app.use(csrfProtection);
 app.use(loadCurrentUser);
 app.use(loadNavigation);

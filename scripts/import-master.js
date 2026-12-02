@@ -27,8 +27,8 @@ async function insertUser({ full_name, email, password_hash, role, phone = null 
   if (!email || !password_hash) return;
   await sequelize.query(
     `INSERT IGNORE INTO users
-      (full_name, email, phone, password_hash, role, status, email_verified_at, created_at, updated_at)
-     VALUES (:full_name, :email, :phone, :password_hash, :role, 'active', NOW(), NOW(), NOW())`,
+      (full_name, email, phone, password_hash, role, status, created_at, updated_at)
+     VALUES (:full_name, :email, :phone, :password_hash, :role, 'active', NOW(), NOW())`,
     {
       replacements: {
         full_name: full_name || "Imported user",

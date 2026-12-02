@@ -4,6 +4,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 
 const { calculateOrderTotals } = await import("../services/checkout.js");
+const { canVoidOrder } = await import("../services/pos.js");
 const { requireAdmin, requirePosUser } = await import("../middleware/auth.js");
 const { localDate, localMidnightUtc, addLocalDays } = await import("../utils/timezone.js");
 const { stockStatus, inventoryMetrics } = await import("../services/waste.js");
@@ -94,6 +95,27 @@ test("POS checkout roles include staff but exclude customer; destructive access 
   assert.equal(authorize(requireAdmin, "admin").nextCalled, true);
 });
 
+test("POS void is available to staff roles and only voidable orders", () => {
+  function authorize(guards, role) {
+    let status;
+    let nextCalled = false;
+    const response = { status(code) { status = code; return this; }, render() {} };
+    guards[guards.length - 1]({ user: { role } }, response, () => { nextCalled = true; });
+    return { status, nextCalled };
+  }
+
+  for (const role of ["admin", "manager", "cashier", "staff"]) {
+    assert.equal(authorize(requirePosUser, role).nextCalled, true);
+  }
+  assert.deepEqual(authorize(requirePosUser, "customer"), { status: 403, nextCalled: false });
+
+  assert.equal(canVoidOrder("completed"), true);
+  assert.equal(canVoidOrder("approved"), true);
+  assert.equal(canVoidOrder("ready"), true);
+  assert.equal(canVoidOrder("void"), false);
+  assert.equal(canVoidOrder("pending"), false);
+});
+
 test("admin user management prevents self-role changes and changes to other admins", () => {
   assert.equal(canChangeManagedUserRole({ actorId: 1, targetId: 1, targetRole: "admin", nextRole: "staff" }), false);
   assert.equal(canChangeManagedUserRole({ actorId: 1, targetId: 2, targetRole: "admin", nextRole: "manager" }), false);
@@ -126,7 +148,7 @@ test("inventory uses reorder thresholds, identifies high stock, and values quant
   );
 });
 
-test("purchase line totals multiply fractional quantities using exact cents", () => {
-  assert.equal(calculatePurchaseLineTotal("1.250", "3.50"), "4.38");
-  assert.throws(() => calculatePurchaseLineTotal("1.0001", "3.50"), /at most three decimal places/);
+test("purchase line totals multiply whole quantities using exact cents", () => {
+  assert.equal(calculatePurchaseLineTotal("3", "3.50"), "10.50");
+  assert.throws(() => calculatePurchaseLineTotal("1.25", "3.50"), /whole number/);
 });

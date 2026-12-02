@@ -46,25 +46,51 @@
 
       <section>
         <h2 class="text-lg font-semibold text-slate-900">Payment</h2>
-        <div class="mt-4 grid gap-4 sm:grid-cols-2">
-          <div>
-            <label class="block text-sm font-medium" for="paymentMethod">Payment method</label>
-            <select class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2" id="paymentMethod" name="paymentMethod" required>
-              <option value="gcash">GCash</option>
-              <option value="cash_on_delivery">Cash on delivery</option>
-            </select>
+        <fieldset class="mt-4">
+          <legend class="block text-sm font-medium">Payment method</legend>
+          <div class="mt-2 grid gap-2 sm:grid-cols-2" role="radiogroup" aria-label="Payment method">
+            <label class="payment-option">
+              <input class="payment-option-input" type="radio" name="paymentMethod" value="gcash" checked>
+              <span class="payment-option-body">
+                <img class="payment-option-logo" src="/images/gcash-logo.svg" alt="">
+                <span>
+                  <span class="payment-option-title">GCash</span>
+                  <span class="payment-option-note">Pay now and enter your reference</span>
+                </span>
+                <span class="payment-option-check" aria-hidden="true"></span>
+              </span>
+            </label>
+            <label class="payment-option">
+              <input class="payment-option-input" type="radio" name="paymentMethod" value="cash_on_delivery">
+              <span class="payment-option-body">
+                <span class="payment-option-icon" aria-hidden="true">
+                  <svg class="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="6" width="20" height="12" rx="2"/><circle cx="12" cy="12" r="2.5"/><path d="M6 12h.01M18 12h.01"/></svg>
+                </span>
+                <span>
+                  <span class="payment-option-title">Cash on delivery</span>
+                  <span class="payment-option-note">Pay when your order arrives</span>
+                </span>
+                <span class="payment-option-check" aria-hidden="true"></span>
+              </span>
+            </label>
           </div>
-          <div>
-            <label class="block text-sm font-medium" for="referenceCode">GCash reference code <span class="text-slate-400">(required for GCash)</span></label>
+        </fieldset>
+        <div class="mt-4 rounded-xl border border-slate-200 bg-slate-50 p-4" id="gcash-details">
+          <div class="flex items-center gap-2">
+            <img class="h-5 w-auto" src="/images/gcash-logo.svg" alt="GCash logo">
+            <span class="text-sm font-semibold text-slate-900">GCash payment details</span>
+          </div>
+          <div class="mt-3">
+            <label class="block text-sm font-medium" for="referenceCode">Reference code</label>
             <input class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2" id="referenceCode" name="referenceCode" maxlength="100" placeholder="Reference number">
           </div>
-        </div>
-        <div class="mt-4">
-          <label class="block text-sm font-medium" for="receiptFile">GCash payment receipt <span class="text-slate-400">(optional)</span></label>
-          <input class="mt-1 w-full text-sm" id="receiptFile" name="receiptFile" type="file" accept="image/jpeg,image/png,image/webp,image/gif">
-          <p class="mt-1 text-xs text-slate-500">JPG, PNG, WEBP or GIF, up to 5 MB.</p>
-          <p class="mt-2 text-xs text-slate-600">Pay to {{storeSettings.gcash_account_name}}{{#if storeSettings.gcash_number}} · {{storeSettings.gcash_number}}{{/if}}</p>
-          {{#if storeSettings.gcash_qr_image}}<img class="mt-3 h-40 w-40 rounded-lg border object-contain" src="/payment-assets/gcash-qr" alt="GCash payment QR code">{{/if}}
+          <div class="mt-3">
+            <label class="block text-sm font-medium" for="receiptFile">Payment receipt <span class="text-slate-400">(optional)</span></label>
+            <input class="mt-1 w-full text-sm" id="receiptFile" name="receiptFile" type="file" accept="image/jpeg,image/png,image/webp,image/gif">
+            <p class="mt-1 text-xs text-slate-500">JPG, PNG, WEBP or GIF, up to 5 MB.</p>
+          </div>
+          <p class="mt-3 text-xs text-slate-600">Pay to {{storeSettings.gcash_account_name}}{{#if storeSettings.gcash_number}} · {{storeSettings.gcash_number}}{{/if}}</p>
+          {{#if gcashQrAvailable}}<img class="mt-3 h-40 w-40 rounded-lg border bg-white object-contain" src="/payment-assets/gcash-qr" alt="GCash payment QR code">{{/if}}
           <p class="mt-2 text-sm font-medium">Exact amount: ₱<span id="gcash-amount">{{estimatedTotals.total}}</span></p>
         </div>
       </section>
@@ -111,6 +137,17 @@
     const type = document.getElementById("orderType");
     const total = document.getElementById("checkout-total");
     const gcashAmount = document.getElementById("gcash-amount");
+    const paymentInputs = document.querySelectorAll('input[name="paymentMethod"]');
+    const gcashDetails = document.getElementById("gcash-details");
+    const referenceCode = document.getElementById("referenceCode");
+    const refreshPayment = () => {
+      const selected = document.querySelector('input[name="paymentMethod"]:checked');
+      const isGcash = Boolean(selected && selected.value === "gcash");
+      if (gcashDetails) gcashDetails.hidden = !isGcash;
+      if (referenceCode) referenceCode.required = isGcash;
+    };
+    paymentInputs.forEach((input) => input.addEventListener("change", refreshPayment));
+    refreshPayment();
     if (!type || !total) return;
     const cents = (value) => {
       const [whole, fraction = ""] = String(value).split(".");

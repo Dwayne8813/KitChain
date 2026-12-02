@@ -100,7 +100,7 @@ The important boundary is that **routers do not own business rules**. Stock, che
 
 | Module | Mount path | Primary access | Responsibility |
 |---|---|---|---|
-| Auth | `/login`, `/register`, `/forgot-password` | Public / authenticated | Session login, registration, email verification, OTP password reset |
+| Auth | `/login`, `/register`, `/forgot-password` | Public / authenticated | Session login, registration, OTP password reset |
 | Dashboard | `/dashboard` | Authenticated | Module launcher |
 | POS | `/pos` | Cashier+ | Counter cart, checkout, receipt, void, purchase receiving, sales reports |
 | Reservations | `/reservations` | Public + staff | Booking form, lookup/cancel, staff schedule, status workflow, reports |
@@ -110,7 +110,6 @@ The important boundary is that **routers do not own business rules**. Stock, che
 | Inventory | `/inventory` | Staff+ / manager+ | Product catalogue, adjustments, archive, waste, movement ledger |
 | Admin | `/admin` | Admin | Storefront settings, user roles/status, GCash QR upload |
 | Audit | `/audit` | Admin | Filterable audit log and CSV export |
-| Notifications | `/notifications` | Authenticated | User notifications created by order/status workflows |
 
 ---
 

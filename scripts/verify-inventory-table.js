@@ -33,10 +33,12 @@ cookie = cookieFrom(login, cookie);
 const inventory = await fetch(`${BASE}/inventory`, { headers: { cookie } });
 const html = await inventory.text();
 const menu = await (await fetch(`${BASE}/menu`)).text();
-const formSource = readFileSync(new URL("../views/inventory/form.xian", import.meta.url), "utf8");
+const formSource = readFileSync(new URL("../views/partials/product-form.xian", import.meta.url), "utf8");
 
 const addPage = await fetch(`${BASE}/inventory/add`, { headers: { cookie } });
-const addToken = /name="_csrf"\s+value="([^"]+)"/.exec(await addPage.text())?.[1];
+const addHtml = await addPage.text();
+const addToken = /name="_csrf"\s+value="([^"]+)"/.exec(addHtml)?.[1];
+const categoryId = /<option value="(\d+)"/.exec(addHtml)?.[1] || "";
 const badAmount = await fetch(`${BASE}/inventory/add`, {
   method: "POST",
   redirect: "manual",
@@ -45,6 +47,7 @@ const badAmount = await fetch(`${BASE}/inventory/add`, {
     _csrf: addToken,
     name: "Decimal QA",
     price: "10",
+    category_id: categoryId,
     amount: "1.5",
     availability: "on"
   })
@@ -62,9 +65,13 @@ const checks = [
   ["value column removed", !html.includes(">Value<") && !html.includes("Inventory value")],
   ["photo shown on public menu", menu.includes(IMAGE)],
   ["manual Adjust control removed", !html.includes('name="delta"') && !html.includes(">Adjust<")],
-  ["Archive control removed", !html.includes(">Archive<")],
+  ["Archive control removed", !/(href|formaction)="\/inventory\/[^"]*\/archive"/.test(html)],
   ["Note field removed", !html.includes('name="note"')],
   ["Edit action kept", html.includes("/inventory/edit/")],
+  ["Stock movements sidebar link removed", !html.includes('href="/inventory/movements"')],
+  ["Purchases sidebar link removed", !html.includes('href="/purchases"')],
+  ["Receive stock sidebar link removed", !html.includes('href="/pos/receive"')],
+  ["Audit log sidebar link kept", html.includes('href="/audit"')],
   ["details window available", html.includes('id="productDetails"') && html.includes("js-details") && html.includes("data-description=")],
   ["amount input uses whole numbers", formSource.includes('step="1"')],
   ["decimal amount rejected", badAmount.status === 302 && afterBadAmount.includes("Amount must be a whole number.")]

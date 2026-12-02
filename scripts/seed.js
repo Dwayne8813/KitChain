@@ -21,8 +21,7 @@ async function run() {
       email: adminEmail,
       password_hash: await bcrypt.hash(password, 12),
       role: "admin",
-      status: "active",
-      email_verified_at: new Date()
+      status: "active"
     });
     console.log(`Created admin: ${adminEmail}`);
   } else {

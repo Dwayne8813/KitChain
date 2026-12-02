@@ -74,17 +74,15 @@ function optionalDecimal(value, label, digits = 3) {
   return { value: number.toFixed(digits) };
 }
 
-function quantityToMilli(value) {
+function quantityToUnits(value) {
   const raw = String(value ?? "0").trim();
-  const match = /^(\d+)(?:\.(\d{1,3}))?$/.exec(raw);
-  if (!match) throw new Error("Stock quantity must have at most three decimal places.");
-  return BigInt(match[1]) * 1000n + BigInt((match[2] || "").padEnd(3, "0") || "0");
+  const match = /^(\d+)(?:\.0+)?$/.exec(raw);
+  if (!match) throw new Error("Amount must be a whole number.");
+  return BigInt(match[1]);
 }
 
-function milliToQuantity(value) {
-  const negative = value < 0n;
-  const magnitude = negative ? -value : value;
-  return `${negative ? "-" : ""}${magnitude / 1000n}.${String(magnitude % 1000n).padStart(3, "0")}`;
+function unitsToQuantity(value) {
+  return String(value);
 }
 
 function formatQuantity(value) {
@@ -199,7 +197,13 @@ function friendlyError(error) {
     return details || "Please check the form values and try again.";
   }
   const message = String(error.message || "");
-  if (message.startsWith("Insufficient stock") || message.startsWith("Stock movement quantity")) return message;
+  if (
+    message.startsWith("Insufficient stock") ||
+    message.startsWith("Quantity must be") ||
+    message.startsWith("Amount must be a whole number")
+  ) {
+    return message;
+  }
   return null;
 }
 
@@ -320,6 +324,16 @@ router.get("/", ...requireManager, asyncRoute(async (req, res) => {
     filterLinks[key] = `/inventory?${params}`;
   }
 
+  const canEditProduct = req.user.role === "admin";
+  const addProductForm = canEditProduct
+    ? {
+        isModal: true,
+        product: null,
+        values: { availability: true, amount: "0", cost: "0", reorder_level: "0" },
+        categories: await categoryOptions()
+      }
+    : null;
+
   return res.render("inventory/index", {
     title: "Inventory | KitChain",
     description: "Stock levels, expiry, and adjustments.",
@@ -331,7 +345,8 @@ router.get("/", ...requireManager, asyncRoute(async (req, res) => {
     sortLinks,
     filterLinks,
     canManage: canManage(req),
-    canEditProduct: req.user.role === "admin"
+    canEditProduct,
+    addProductForm
   });
 }));
 
@@ -348,8 +363,15 @@ router.get("/add", ...requireAdmin, asyncRoute(async (req, res) => {
 }));
 
 router.post("/add", ...requireAdmin, uploadProductImage, asyncRoute(async (req, res) => {
+  const wantsJson = String(req.get("accept") || "").includes("application/json");
   const fail = async (message) => {
     await deleteUploadedFile(req.file);
+    if (wantsJson) {
+      // Do not queue a flash for fetch submissions: the modal shows the message
+      // immediately, and the fallback audit middleware reads this local instead.
+      res.locals.error_msg = [message];
+      return res.status(400).json({ ok: false, error: message });
+    }
     req.flash("error_msg", message);
     return res.redirect("/inventory/add");
   };
@@ -363,17 +385,17 @@ router.post("/add", ...requireAdmin, uploadProductImage, asyncRoute(async (req, 
 
   const cost = optionalDecimal(body.cost, "Cost", 2);
   if (cost.error) return fail(cost.error);
-  const reorderLevel = optionalDecimal(body.reorder_level, "Reorder level", 3);
+  const reorderLevel = optionalWhole(body.reorder_level, "Reorder level");
   if (reorderLevel.error) return fail(reorderLevel.error);
 
   const category = parseCategoryId(body.category_id);
   if (category.error) return fail(category.error);
   if (!(await categoryIsAvailable(category.value))) return fail("Choose an active category.");
 
-  const amount = optionalDecimal(body.amount, "Amount", 3);
+  const amount = optionalWhole(body.amount, "Amount");
   if (amount.error) return fail(amount.error);
-  const initialAmount = amount.value ?? "0.000";
-  const initialAmountMilli = quantityToMilli(initialAmount);
+  const initialAmount = amount.value ?? "0";
+  const initialAmountUnits = quantityToUnits(initialAmount);
 
   const expiry = parseExpiry(body.expiry_date);
   if (expiry.error) return fail(expiry.error);
@@ -387,14 +409,14 @@ router.post("/add", ...requireAdmin, uploadProductImage, asyncRoute(async (req, 
     description: String(body.description || "").trim() || null,
     price: price.value,
     cost: cost.value ?? "0.00",
-    reorder_level: reorderLevel.value ?? "0.000",
+    reorder_level: reorderLevel.value ?? "0",
     unit: "pcs",
     pack_size: null,
     amount_per_unit: null,
     amount_unit: null,
     expiry_date: expiry.value,
     image_url: imageUrl,
-    availability: initialAmountMilli > 0n && body.availability === "on",
+    availability: initialAmountUnits > 0n && body.availability === "on",
     status: "active",
     stock: "0"
   };
@@ -402,7 +424,7 @@ router.post("/add", ...requireAdmin, uploadProductImage, asyncRoute(async (req, 
   try {
     const product = await sequelize.transaction(async (transaction) => {
       const created = await Product.create(payload, { transaction });
-      if (initialAmountMilli > 0n) {
+      if (initialAmountUnits > 0n) {
         await applyStockMovement({
           productId: created.id,
           movementType: "purchase",
@@ -426,11 +448,16 @@ router.post("/add", ...requireAdmin, uploadProductImage, asyncRoute(async (req, 
       return created;
     });
     req.flash("success_msg", `Added ${product.name} to inventory.`);
+    if (wantsJson) return res.json({ ok: true, redirect: "/inventory" });
     return res.redirect("/inventory");
   } catch (error) {
     await deleteUploadedFile(req.file);
     const message = friendlyError(error);
     if (message) {
+      if (wantsJson) {
+        res.locals.error_msg = [message];
+        return res.status(400).json({ ok: false, error: message });
+      }
       req.flash("error_msg", message);
       return res.redirect("/inventory/add");
     }
@@ -485,14 +512,14 @@ router.post("/edit/:id", ...requireAdmin, uploadProductImage, asyncRoute(async (
 
   const cost = optionalDecimal(body.cost, "Cost", 2);
   if (cost.error) return fail(cost.error);
-  const reorderLevel = optionalDecimal(body.reorder_level, "Reorder level", 3);
+  const reorderLevel = optionalWhole(body.reorder_level, "Reorder level");
   if (reorderLevel.error) return fail(reorderLevel.error);
 
   const category = parseCategoryId(body.category_id);
   if (category.error) return fail(category.error);
   if (!(await categoryIsAvailable(category.value))) return fail("Choose an active category.");
 
-  const amount = optionalDecimal(body.amount, "Amount", 3);
+  const amount = optionalWhole(body.amount, "Amount");
   if (amount.error) return fail(amount.error);
 
   const expiry = parseExpiry(body.expiry_date);
@@ -501,8 +528,8 @@ router.post("/edit/:id", ...requireAdmin, uploadProductImage, asyncRoute(async (
   const oldImageUrl = product.image_url || null;
   const imageUrl = req.file ? `/uploads/${req.file.filename}` : oldImageUrl;
   const nextStockValue = amount.value ?? String(product.stock ?? "0");
-  const nextStockMilli = quantityToMilli(nextStockValue);
-  const requestedAvailability = nextStockMilli > 0n && body.availability === "on";
+  const nextStockUnits = quantityToUnits(nextStockValue);
+  const requestedAvailability = nextStockUnits > 0n && body.availability === "on";
   const payload = {
     sku: String(body.sku || "").trim() || product.sku,
     category_id: category.value,
@@ -510,7 +537,7 @@ router.post("/edit/:id", ...requireAdmin, uploadProductImage, asyncRoute(async (
     description: String(body.description || "").trim() || null,
     price: price.value,
     cost: cost.value ?? String(product.cost ?? "0.00"),
-    reorder_level: reorderLevel.value ?? String(product.reorder_level ?? "0.000"),
+    reorder_level: reorderLevel.value ?? unitsToQuantity(quantityToUnits(product.reorder_level ?? "0")),
     unit: product.unit || "pcs",
     pack_size: product.pack_size,
     amount_per_unit: product.amount_per_unit,
@@ -528,13 +555,13 @@ router.post("/edit/:id", ...requireAdmin, uploadProductImage, asyncRoute(async (
       }
       const currentStockValue = String(lockedProduct.stock ?? "0");
       await lockedProduct.update(payload, { transaction });
-      const currentStockMilli = quantityToMilli(currentStockValue);
-      const stockDeltaMilli = nextStockMilli - currentStockMilli;
-      if (stockDeltaMilli !== 0n) {
+      const currentStockUnits = quantityToUnits(currentStockValue);
+      const stockDeltaUnits = nextStockUnits - currentStockUnits;
+      if (stockDeltaUnits !== 0n) {
         await applyStockMovement({
           productId: lockedProduct.id,
           movementType: "adjustment",
-          quantity: milliToQuantity(stockDeltaMilli),
+          quantity: unitsToQuantity(stockDeltaUnits),
           referenceType: "ProductEdit",
           referenceId: product.id,
           performedBy: req.user.id,

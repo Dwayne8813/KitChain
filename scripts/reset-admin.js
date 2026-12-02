@@ -25,8 +25,7 @@ async function resetAdmin() {
     email,
     password_hash,
     role: "admin",
-    status: "active",
-    email_verified_at: new Date()
+    status: "active"
   });
   console.log(`Created admin login for ${email}.`);
 }

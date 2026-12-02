@@ -62,7 +62,7 @@
     </section>
 
     <section>
-      <h2 class="text-lg font-semibold">GCash</h2>
+      <h2 class="flex items-center gap-2 text-lg font-semibold"><img class="h-6 w-auto" src="/images/gcash-logo.svg" alt="GCash logo">GCash</h2>
       <div class="mt-4 grid gap-4 sm:grid-cols-2">
         <div>
           <label class="block text-sm font-medium" for="gcash_account_name">Account name</label>
@@ -75,7 +75,11 @@
         <div class="sm:col-span-2">
           <label class="block text-sm font-medium" for="gcashQrFile">Replace QR image</label>
           <input class="mt-1 w-full text-sm" id="gcashQrFile" name="gcashQrFile" type="file" accept="image/jpeg,image/png,image/webp,image/gif">
-          {{#if storeSettings.gcash_qr_image}}<p class="mt-1 text-xs text-slate-500">Current: {{storeSettings.gcash_qr_image}}</p>{{/if}}
+          {{#if gcashQrAvailable}}
+            <p class="mt-1 text-xs text-slate-500">Current: {{storeSettings.gcash_qr_image}}</p>
+          {{else}}
+            <p class="mt-1 text-xs text-slate-500">No QR image uploaded. Customers will see the GCash account details only.</p>
+          {{/if}}
         </div>
       </div>
     </section>

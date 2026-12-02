@@ -1,17 +1,15 @@
 import { Product, StockMovement } from "../models/index.js";
 
-function toMilli(value) {
+function toUnits(value) {
   const raw = String(value ?? "0").trim();
-  const match = /^(-?)(\d+)(?:\.(\d{1,3}))?$/.exec(raw);
-  if (!match) throw new Error("Stock quantity must have at most three decimal places.");
-  const magnitude = BigInt(match[2]) * 1000n + BigInt((match[3] || "").padEnd(3, "0") || "0");
-  return match[1] ? -magnitude : magnitude;
+  // Stored DECIMAL values can end in ".000"; only a zero fractional part is a whole number.
+  const match = /^(-?)(\d+)(?:\.0+)?$/.exec(raw);
+  if (!match) throw new Error("Quantity must be a whole number.");
+  return BigInt(`${match[1]}${match[2]}`);
 }
 
-function milliToQuantity(value) {
-  const negative = value < 0n;
-  const magnitude = negative ? -value : value;
-  return `${negative ? "-" : ""}${magnitude / 1000n}.${String(magnitude % 1000n).padStart(3, "0")}`;
+function unitsToQuantity(value) {
+  return String(value);
 }
 
 /**
@@ -29,8 +27,8 @@ export async function applyStockMovement({
   note = null,
   transaction
 }) {
-  const deltaMilli = toMilli(quantity);
-  if (deltaMilli === 0n) throw new Error("Stock quantity must not be zero.");
+  const deltaUnits = toUnits(quantity);
+  if (deltaUnits === 0n) throw new Error("Quantity must not be zero.");
 
   const product = await Product.findByPk(productId, {
     transaction,
@@ -38,15 +36,15 @@ export async function applyStockMovement({
   });
   if (!product) throw new Error("Product not found.");
 
-  const currentMilli = toMilli(product.stock);
-  const nextMilli = currentMilli + deltaMilli;
-  if (nextMilli < 0n) {
+  const currentUnits = toUnits(product.stock);
+  const nextUnits = currentUnits + deltaUnits;
+  if (nextUnits < 0n) {
     throw new Error(`Insufficient stock for ${product.name}.`);
   }
 
-  product.stock = milliToQuantity(nextMilli);
-  if (nextMilli <= 0n) product.availability = false;
-  else if (deltaMilli > 0n && currentMilli <= 0n && product.status === "active") {
+  product.stock = unitsToQuantity(nextUnits);
+  if (nextUnits <= 0n) product.availability = false;
+  else if (deltaUnits > 0n && currentUnits <= 0n && product.status === "active") {
     product.availability = true;
   }
   await product.save({ transaction });
@@ -55,7 +53,7 @@ export async function applyStockMovement({
     {
       product_id: product.id,
       movement_type: movementType,
-      quantity: milliToQuantity(deltaMilli),
+      quantity: unitsToQuantity(deltaUnits),
       unit_cost: unitCost === null ? null : Number(unitCost).toFixed(2),
       reference_type: referenceType,
       reference_id: referenceId,

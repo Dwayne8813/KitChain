@@ -1,5 +1,6 @@
 {{> head}}
 {{> header}}
+{{> flash}}
 <main class="mx-auto max-w-5xl px-4 py-12">
   <h1 class="text-2xl font-bold">{{title}}</h1>
   <p class="mt-3 text-slate-600">{{description}}</p>

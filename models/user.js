@@ -16,10 +16,6 @@ export const User = sequelize.define(
     status: { type: DataTypes.ENUM("active", "inactive"), allowNull: false, defaultValue: "active" },
     employee_id: { type: DataTypes.INTEGER, allowNull: true, unique: true },
     recovery_email: { type: DataTypes.STRING(255), allowNull: true },
-    email_verified_at: { type: DataTypes.DATE, allowNull: true },
-    email_verification_token_hash: { type: DataTypes.STRING(64), allowNull: true, unique: true },
-    email_verification_expires_at: { type: DataTypes.DATE, allowNull: true },
-    email_verification_sent_at: { type: DataTypes.DATE, allowNull: true },
     google_id: { type: DataTypes.STRING(255), allowNull: true, unique: true }
   },
   { tableName: "users" }

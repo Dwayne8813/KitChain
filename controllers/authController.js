@@ -1,9 +1,7 @@
 import bcrypt from "bcryptjs";
 import { Op } from "sequelize";
 import { User, PasswordReset, Product, Category } from "../models/index.js";
-import { config } from "../config/env.js";
-import { generateToken, hashToken } from "../utils/tokens.js";
-import { sendMail } from "../utils/mailer.js";
+import { hashToken } from "../utils/tokens.js";
 import { writeAudit } from "../utils/audit.js";
 import { getDashboardData } from "../services/dashboard.js";
 import { clearLoginFailures, isLoginLocked, recordLoginFailure } from "../services/loginAttempts.js";
@@ -44,6 +42,12 @@ export async function loginUser(req, res) {
   const email = String(req.body.email || "").trim().toLowerCase();
   const password = String(req.body.password || "");
   if (await isLoginLocked(email)) {
+    await writeAudit({
+      req,
+      action: "LOGIN_BLOCKED",
+      entityType: "User",
+      details: { email, message: "Too many unsuccessful attempts." }
+    });
     req.flash("error_msg", "Too many unsuccessful attempts. Please try again in 15 minutes.");
     return res.redirect("/login");
   }
@@ -54,6 +58,14 @@ export async function loginUser(req, res) {
   const valid = user && user.status === "active" && (await bcrypt.compare(password, user.password_hash));
   if (!valid) {
     await recordLoginFailure(email);
+    await writeAudit({
+      req,
+      userId: user?.id ?? null,
+      action: "LOGIN_FAILED",
+      entityType: "User",
+      entityId: user?.id ?? null,
+      details: { email, message: "Invalid email or password." }
+    });
     req.flash("error_msg", "Invalid email or password.");
     return res.redirect("/login");
   }
@@ -97,22 +109,12 @@ export async function registerUser(req, res) {
     return res.redirect("/register");
   }
 
-  const { raw, hash } = generateToken();
   const user = await User.create({
     full_name,
     email,
     phone,
     password_hash: await bcrypt.hash(password, 12),
-    role: "customer",
-    email_verification_token_hash: hash,
-    email_verification_expires_at: new Date(Date.now() + 24 * 60 * 60 * 1000),
-    email_verification_sent_at: new Date()
-  });
-
-  await sendMail({
-    to: email,
-    subject: "Verify your KitChain account",
-    text: `Verify your email: ${config.appUrl}/verify-email?token=${raw}`
+    role: "customer"
   });
 
   await writeAudit({ req, userId: user.id, action: "USER_REGISTERED", entityType: "User", entityId: user.id });
@@ -122,57 +124,10 @@ export async function registerUser(req, res) {
       if (error) return reject(error);
       req.session.userId = user.id;
       req.session.role = user.role;
-      req.flash("success_msg", "Account created. Check your email to verify your address.");
+      req.flash("success_msg", "Account created. Welcome to KitChain.");
       resolve(res.redirect("/dashboard"));
     });
   });
-}
-
-export async function verifyEmail(req, res) {
-  const token = String(req.query.token || "");
-  if (!token) {
-    req.flash("error_msg", "Invalid verification link.");
-    return res.redirect("/dashboard");
-  }
-  const user = await User.findOne({ where: { email_verification_token_hash: hashToken(token) } });
-  if (!user || (user.email_verification_expires_at && user.email_verification_expires_at < new Date())) {
-    req.flash("error_msg", "That verification link is invalid or has expired.");
-    return res.redirect("/dashboard");
-  }
-  user.email_verified_at = new Date();
-  user.email_verification_token_hash = null;
-  user.email_verification_expires_at = null;
-  await user.save();
-  req.flash("success_msg", "Email verified.");
-  return res.redirect("/dashboard");
-}
-
-export async function resendVerification(req, res) {
-  const user = req.user;
-  if (user.email_verified_at) {
-    req.flash("success_msg", "Your email is already verified.");
-    return res.redirect("/account");
-  }
-  const sentAt = user.email_verification_sent_at ? new Date(user.email_verification_sent_at).getTime() : 0;
-  if (Date.now() - sentAt < 60_000) {
-    req.flash("error_msg", "Please wait 60 seconds between verification emails.");
-    return res.redirect("/account");
-  }
-
-  const { raw, hash } = generateToken();
-  user.email_verification_token_hash = hash;
-  user.email_verification_expires_at = new Date(Date.now() + 24 * 60 * 60 * 1000);
-  user.email_verification_sent_at = new Date();
-  await user.save();
-  const sent = await sendMail({
-    to: user.email,
-    subject: "Verify your KitChain account",
-    text: `Verify your email: ${config.appUrl}/verify-email?token=${encodeURIComponent(raw)}`
-  });
-  req.flash(sent ? "success_msg" : "error_msg", sent
-    ? "A new verification link has been sent."
-    : "We could not send the verification email. Please try again later.");
-  return res.redirect("/account");
 }
 
 export function accountPage(req, res) {
@@ -283,7 +238,6 @@ export function logoutUser(req, res) {
 }
 
 export async function dashboardPage(req, res) {
-  if (req.user.role === "customer") return res.redirect("/orders");
-  const dashboard = await getDashboardData();
+  const dashboard = req.user.role === "customer" ? null : await getDashboardData();
   return res.render("dashboard", { title: "Dashboard | KitChain", dashboard });
 }

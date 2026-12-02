@@ -1,5 +1,6 @@
 {{> head}}
 {{> header}}
+{{> flash}}
 <main class="mx-auto max-w-7xl px-4 py-10">
   <section class="card app-hero relative overflow-hidden p-8">
     <div class="relative">
@@ -22,6 +23,7 @@
     </section>
   {{/if}}
 
+  {{#unless isCustomer}}
   <section class="mt-8">
     <h2 class="section-title">Today’s sales</h2>
     <div class="mt-4 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
@@ -126,7 +128,7 @@
               <td class="whitespace-nowrap px-5 py-3">{{displayCreatedAt}}</td>
               <td class="px-5 py-3">{{#if @root.isPosUser}}<a class="font-medium text-emerald-700 hover:underline" href="/pos/receipt/{{id}}">{{order_number}}</a>{{else}}{{order_number}}{{/if}}</td>
               <td class="px-5 py-3">{{cashier.full_name}}</td>
-              <td class="px-5 py-3 capitalize">{{payment.method}}</td>
+              <td class="px-5 py-3 capitalize">{{#if (eq payment.method "gcash")}}<span class="inline-flex items-center gap-1.5"><img class="gcash-inline-logo" src="/images/gcash-logo.svg" alt="GCash logo">GCash</span>{{else}}{{payment.method}}{{/if}}</td>
               <td class="px-5 py-3 text-right font-semibold">{{currency total_amount}}</td>
               <td class="px-5 py-3">{{status}}</td>
             </tr>
@@ -137,8 +139,37 @@
       </table>
     </div>
   </section>
+  {{/unless}}
 
   <div class="mt-8 grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
+    {{#if isCustomer}}
+      <a class="card card-hover group p-6" href="/orders">
+        <div class="flex items-start justify-between">
+          <span class="grid h-11 w-11 place-items-center rounded-xl bg-emerald-50 text-xl">📦</span>
+          <span class="text-slate-300 transition group-hover:translate-x-1 group-hover:text-emerald-600">→</span>
+        </div>
+        <h2 class="mt-4 font-semibold">My orders</h2>
+        <p class="mt-1 text-sm text-slate-500">Track your orders and payments.</p>
+      </a>
+
+      <a class="card card-hover group p-6" href="/requests">
+        <div class="flex items-start justify-between">
+          <span class="grid h-11 w-11 place-items-center rounded-xl bg-amber-50 text-xl">📝</span>
+          <span class="text-slate-300 transition group-hover:translate-x-1 group-hover:text-emerald-600">→</span>
+        </div>
+        <h2 class="mt-4 font-semibold">My requests</h2>
+        <p class="mt-1 text-sm text-slate-500">Catering and delivery requests.</p>
+      </a>
+
+      <a class="card card-hover group p-6" href="/reservations/new">
+        <div class="flex items-start justify-between">
+          <span class="grid h-11 w-11 place-items-center rounded-xl bg-teal-50 text-xl">🍽️</span>
+          <span class="text-slate-300 transition group-hover:translate-x-1 group-hover:text-emerald-600">→</span>
+        </div>
+        <h2 class="mt-4 font-semibold">Book a table</h2>
+        <p class="mt-1 text-sm text-slate-500">Reserve a table for your visit.</p>
+      </a>
+    {{/if}}
     {{#if isPosUser}}
       <a class="card card-hover group p-6" href="/pos">
         <div class="flex items-start justify-between">
@@ -202,15 +233,6 @@
         <p class="mt-1 text-sm text-slate-500">Security and activity history.</p>
       </a>
     {{/if}}
-
-    <a class="card card-hover group p-6" href="/notifications">
-      <div class="flex items-start justify-between">
-        <span class="grid h-11 w-11 place-items-center rounded-xl bg-indigo-50 text-xl">🔔</span>
-        <span class="text-slate-300 transition group-hover:translate-x-1 group-hover:text-emerald-600">→</span>
-      </div>
-      <h2 class="mt-4 font-semibold">Notifications</h2>
-      <p class="mt-1 text-sm text-slate-500">Order and system updates.</p>
-    </a>
 
     {{#if isAdmin}}
       <a class="card card-hover group p-6" href="/admin/users">

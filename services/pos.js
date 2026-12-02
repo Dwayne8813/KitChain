@@ -14,6 +14,11 @@ const DATE_PATTERN = /^\d{4}-\d{2}-\d{2}$/;
  */
 const VOIDABLE_STATUSES = new Set(["completed", "approved", "ready"]);
 
+/** True when an order has stock deducted but is still a cancellable sale. */
+export function canVoidOrder(status) {
+  return VOIDABLE_STATUSES.has(status);
+}
+
 function isBlank(value) {
   return value === undefined || value === null || (typeof value === "string" && value.trim() === "");
 }

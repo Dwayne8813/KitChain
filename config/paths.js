@@ -16,3 +16,15 @@ export const PAYMENT_ASSET_DIR = path.join(STORAGE_DIR, "payment-assets");
 for (const dir of [UPLOAD_DIR, RECEIPT_DIR, PAYMENT_ASSET_DIR, STORAGE_DIR]) {
   fs.mkdirSync(dir, { recursive: true });
 }
+
+/**
+ * Resolve a stored payment asset filename to a real file. Returns null when the
+ * name is unsafe or the file is missing, so callers never render a broken image.
+ */
+export function resolvePaymentAsset(filename) {
+  const raw = String(filename || "");
+  const safe = path.basename(raw);
+  if (!safe || safe !== raw || safe.includes("..")) return null;
+  const fullPath = path.join(PAYMENT_ASSET_DIR, safe);
+  return fs.existsSync(fullPath) ? fullPath : null;
+}

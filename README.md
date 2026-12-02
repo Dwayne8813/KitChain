@@ -38,9 +38,9 @@ The app uses a MySQL-backed session store. Apply all migrations before serving t
 
 Login failures are locked per account after five attempts for 15 minutes; the route also applies an IP request limit. Sessions and login lockouts are stored in MySQL and expire automatically.
 
-Set `APP_URL` to the canonical HTTPS origin in production. Configure `MAIL_HOST`, `MAIL_PORT`, `MAIL_SECURE`, `MAIL_USER`, `MAIL_PASSWORD`, `MAIL_FROM_NAME`, and `MAIL_FROM_ADDRESS` for verification, order, payment, and request messages. Google sign-in is intentionally deferred; its `.env.example` values are unused.
+Set `APP_URL` to the canonical HTTPS origin in production. Configure `MAIL_HOST`, `MAIL_PORT`, `MAIL_SECURE`, `MAIL_USER`, `MAIL_PASSWORD`, `MAIL_FROM_NAME`, and `MAIL_FROM_ADDRESS` for order, payment, and request messages. Google sign-in is intentionally deferred; its `.env.example` values are unused.
 
-Customers must register and verify their email before checkout. Their active carts, order submissions, payment reference, and cart rollover are persisted in MySQL. GCash references are unique; receipt images and the GCash QR are served only through authenticated no-store endpoints. Online tax and delivery/service fees are recalculated server-side in integer cents. Cash on delivery remains due until an administrator records collection.
+Customers can check out immediately after registering. Their active carts, order submissions, payment reference, and cart rollover are persisted in MySQL. GCash references are unique; receipt images and the GCash QR are served only through authenticated no-store endpoints. Online tax and delivery/service fees are recalculated server-side in integer cents. Cash on delivery remains due until an administrator records collection.
 
 ### POS roles
 
@@ -67,18 +67,17 @@ npm run check:templates
 
 ## Implemented modules
 
-- `/` — landing page, login, registration, email verification, password reset
+- `/` — landing page, login, registration, password reset
 - `/dashboard` — sales overview, low-stock alerts, and module navigation
 - `/pos` — counter checkout, modal receipt, sales reports and CSV export
 - `/purchases` — multi-line purchase orders and receiving
 - `/master-data` — categories, customers, suppliers, and archive center
 - `/reservations` — public booking/lookup/cancel, staff schedule, status workflow, reports
-- `/menu`, `/cart`, `/checkout`, `/orders`, `/requests` — customer storefront, persistent carts, verified checkout, payment and request workflows
+- `/menu`, `/cart`, `/checkout`, `/orders`, `/requests` — customer storefront, persistent carts, checkout, payment and request workflows
 - `/hr` — employees, attendance, payroll generation/release, deductions, staff self-service
 - `/inventory` — stock, add/edit, adjustments, archive, waste log, movement ledger
 - `/admin` — storefront settings, user creation/profile/password-reset links, role/status management, safe deletion, GCash QR upload
 - `/audit` — filterable audit log with CSV export
-- `/notifications` — user notifications
 
 ## Data migration
 

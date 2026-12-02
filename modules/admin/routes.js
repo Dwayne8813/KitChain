@@ -8,6 +8,7 @@ import { requireAdmin } from "../../middleware/auth.js";
 import { asyncRoute } from "../../middleware/error.js";
 import { uploadGcashQr } from "../../middleware/upload.js";
 import { getStorefrontSettings } from "../../models/system.js";
+import { resolvePaymentAsset } from "../../config/paths.js";
 import { writeAudit } from "../../utils/audit.js";
 import { canChangeManagedUserRole, canPermanentlyDeleteManagedUser } from "../../services/userAdminRules.js";
 
@@ -49,6 +50,7 @@ async function settingsView(req, res) {
   return res.render("admin/settings", {
     title: "Storefront settings | KitChain",
     storeSettings,
+    gcashQrAvailable: Boolean(resolvePaymentAsset(storeSettings.gcash_qr_image)),
     products: products.map((product) => product.get({ plain: true })),
     categories: categories.map((category) => category.get({ plain: true })),
     roles: ROLES
@@ -91,7 +93,9 @@ router.post(
           featured_category_ids: parseIds(req.body.featured_category_ids),
           gcash_account_name: accountName,
           gcash_number: gcashNumber || null,
-          gcash_qr_image: req.file ? req.file.filename : existing.gcash_qr_image
+          gcash_qr_image: req.file
+            ? req.file.filename
+            : (resolvePaymentAsset(existing.gcash_qr_image) ? existing.gcash_qr_image : null)
         },
         { where: { id: 1 } }
       );
@@ -223,8 +227,7 @@ router.post(
           username,
           password_hash: passwordHash,
           role,
-          status: "active",
-          email_verified_at: new Date()
+          status: "active"
         }, { transaction });
         await writeAudit({
           req,

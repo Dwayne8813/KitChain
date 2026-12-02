@@ -9,10 +9,10 @@ function toCents(value, label) {
   return BigInt(match[1]) * 100n + BigInt((match[2] || "").padEnd(2, "0") || "0");
 }
 
-function toMilli(value, label) {
-  const match = /^(\d+)(?:\.(\d{1,3}))?$/.exec(String(value ?? "").trim());
-  if (!match) throw new Error(`${label} must be a positive quantity with at most three decimal places.`);
-  const quantity = BigInt(match[1]) * 1000n + BigInt((match[2] || "").padEnd(3, "0") || "0");
+function toUnits(value, label) {
+  const match = /^(\d+)(?:\.0+)?$/.exec(String(value ?? "").trim());
+  if (!match) throw new Error(`${label} must be a whole number.`);
+  const quantity = BigInt(match[1]);
   if (quantity <= 0n) throw new Error(`${label} must be greater than zero.`);
   return quantity;
 }
@@ -21,13 +21,12 @@ function centsToMoney(value) {
   return `${value / 100n}.${String(value % 100n).padStart(2, "0")}`;
 }
 
-function milliToQuantity(value) {
-  return `${value / 1000n}.${String(value % 1000n).padStart(3, "0")}`;
+function unitsToQuantity(value) {
+  return String(value);
 }
 
 export function calculatePurchaseLineTotal(quantity, unitCost) {
-  const amount = (toMilli(quantity, "Quantity") * toCents(unitCost, "Unit cost") + 500n) / 1000n;
-  return centsToMoney(amount);
+  return centsToMoney(toUnits(quantity, "Quantity") * toCents(unitCost, "Unit cost"));
 }
 
 function normalizeLines(lines) {
@@ -36,7 +35,7 @@ function normalizeLines(lines) {
   for (const line of lines) {
     const productId = Number(line.productId ?? line.product_id);
     if (!Number.isSafeInteger(productId) || productId <= 0) throw new Error("Select a valid product.");
-    const quantity = toMilli(line.quantity, "Quantity");
+    const quantity = toUnits(line.quantity, "Quantity");
     const unitCost = toCents(line.unitCost ?? line.unit_cost, "Unit cost");
     const existing = byProduct.get(productId);
     if (existing && existing.unitCost !== unitCost) {
@@ -66,7 +65,7 @@ export async function createPurchaseOrder({ supplierId, lines, createdBy, req } 
       if (!product || product.status !== "active" || product.is_archived) {
         throw new Error(`Product ${line.productId} is not available for purchase.`);
       }
-      totalCents += (line.quantity * line.unitCost + 500n) / 1000n;
+      totalCents += line.quantity * line.unitCost;
     }
 
     const order = await PurchaseOrder.create(
@@ -84,9 +83,9 @@ export async function createPurchaseOrder({ supplierId, lines, createdBy, req } 
         {
           purchase_order_id: order.id,
           product_id: line.productId,
-          quantity: milliToQuantity(line.quantity),
+          quantity: unitsToQuantity(line.quantity),
           unit_cost: centsToMoney(line.unitCost),
-          line_total: calculatePurchaseLineTotal(milliToQuantity(line.quantity), centsToMoney(line.unitCost))
+          line_total: calculatePurchaseLineTotal(unitsToQuantity(line.quantity), centsToMoney(line.unitCost))
         },
         { transaction }
       );

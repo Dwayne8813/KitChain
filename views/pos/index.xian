@@ -119,13 +119,43 @@
 
         <div class="mt-3 grid gap-3 sm:grid-cols-2">
           <div>
-            <label class="block text-xs font-medium text-slate-600" for="paymentMethod">Payment</label>
-            <select class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm" id="paymentMethod" name="paymentMethod">
-              <option value="cash">Cash</option>
-              <option value="card">Card</option>
-              <option value="digital">Digital wallet</option>
-              <option value="gcash">GCash</option>
-            </select>
+            <span class="block text-xs font-medium text-slate-600">Payment</span>
+            <div class="mt-1 grid grid-cols-2 gap-2" role="radiogroup" aria-label="Payment method">
+              <label class="payment-option payment-option-compact">
+                <input class="payment-option-input" type="radio" name="paymentMethod" value="cash" checked>
+                <span class="payment-option-body">
+                  <span class="payment-option-icon" aria-hidden="true">
+                    <svg class="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="6" width="20" height="12" rx="2"/><circle cx="12" cy="12" r="2.5"/><path d="M6 12h.01M18 12h.01"/></svg>
+                  </span>
+                  <span class="payment-option-title">Cash</span>
+                </span>
+              </label>
+              <label class="payment-option payment-option-compact">
+                <input class="payment-option-input" type="radio" name="paymentMethod" value="card">
+                <span class="payment-option-body">
+                  <span class="payment-option-icon" aria-hidden="true">
+                    <svg class="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="5" width="20" height="14" rx="2"/><path d="M2 10h20"/></svg>
+                  </span>
+                  <span class="payment-option-title">Card</span>
+                </span>
+              </label>
+              <label class="payment-option payment-option-compact">
+                <input class="payment-option-input" type="radio" name="paymentMethod" value="digital">
+                <span class="payment-option-body">
+                  <span class="payment-option-icon" aria-hidden="true">
+                    <svg class="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 7H5a2 2 0 0 1 0-4h13v4"/><path d="M3 5v14a2 2 0 0 0 2 2h15a1 1 0 0 0 1-1V8a1 1 0 0 0-1-1"/><path d="M16 14h.01"/></svg>
+                  </span>
+                  <span class="payment-option-title">Wallet</span>
+                </span>
+              </label>
+              <label class="payment-option payment-option-compact">
+                <input class="payment-option-input" type="radio" name="paymentMethod" value="gcash">
+                <span class="payment-option-body">
+                  <img class="payment-option-logo" src="/images/gcash-icon.svg" alt="">
+                  <span class="payment-option-title">GCash</span>
+                </span>
+              </label>
+            </div>
           </div>
           <div>
             <label class="block text-xs font-medium text-slate-600" for="discountType">Discount type</label>
@@ -159,29 +189,34 @@
   </div>
 
   {{#if receipt}}
-    <dialog id="pos-receipt-modal" aria-labelledby="pos-receipt-title" class="m-auto max-h-[90vh] w-[calc(100%-2rem)] max-w-3xl overflow-y-auto rounded-2xl border border-slate-200 bg-slate-50 p-0 shadow-2xl backdrop:bg-slate-950/50">
-      <div class="sticky top-0 z-10 flex items-center justify-between gap-4 border-b border-slate-200 bg-white px-5 py-4 sm:px-6">
-        <div>
-          <h2 id="pos-receipt-title" class="text-xl font-bold">Receipt</h2>
-          <p class="text-sm text-slate-500">{{receipt.order.order_number}}</p>
-        </div>
-        <a href="/pos" class="rounded-lg border border-slate-300 px-3 py-2 text-sm font-medium hover:bg-slate-50">Close</a>
+    <dialog id="pos-receipt-modal" aria-labelledby="pos-receipt-title" class="pos-receipt-modal m-auto backdrop:bg-slate-950/50">
+      <div class="pos-receipt-toolbar">
+        <h2 id="pos-receipt-title">Receipt</h2>
+        <button type="button" class="pos-receipt-close" data-close-receipt aria-label="Close receipt">Close</button>
       </div>
-      <div class="space-y-4 p-4 sm:p-6">
+      <div class="pos-receipt-body">
         {{#with receipt}}{{> pos-receipt-content}}{{/with}}
-        <div class="pos-modal-actions flex flex-wrap justify-end gap-3">
-          <button type="button" class="rounded-lg border border-slate-300 px-4 py-2 text-sm font-medium hover:bg-white" onclick="window.print()">Print</button>
-          <a href="/pos" class="rounded-lg bg-emerald-600 px-4 py-2 text-sm font-semibold text-white hover:bg-emerald-700">New sale</a>
-        </div>
+      </div>
+      <div class="pos-receipt-toolbar pos-modal-actions">
+        <button type="button" class="pos-receipt-close" onclick="window.print()">Print</button>
+        <a href="/pos" class="pos-receipt-close pos-receipt-primary">New sale</a>
       </div>
     </dialog>
     <script>
       (function () {
         var dialog = document.getElementById('pos-receipt-modal');
         if (!dialog) return;
+        var previousOverflow = document.body.style.overflow;
         if (typeof dialog.showModal === 'function') dialog.showModal();
         else dialog.setAttribute('open', '');
+        document.body.style.overflow = 'hidden';
+        var closeButton = dialog.querySelector('[data-close-receipt]');
+        if (closeButton) closeButton.addEventListener('click', function () {
+          if (typeof dialog.close === 'function') dialog.close();
+          else dialog.removeAttribute('open');
+        });
         dialog.addEventListener('close', function () {
+          document.body.style.overflow = previousOverflow;
           window.history.replaceState(null, '', '/pos');
         });
       })();
@@ -208,12 +243,10 @@
       background: white !important;
       color: black !important;
     }
-    #pos-receipt-modal > div:first-child,
-    .pos-modal-actions,
+    #pos-receipt-modal .pos-receipt-toolbar,
     #pos-receipt-modal form { display: none !important; }
-    #pos-receipt-modal section { border: 0 !important; padding: 0 !important; box-shadow: none !important; }
-    #pos-receipt-modal table { font-size: 10px !important; }
-    #pos-receipt-modal th, #pos-receipt-modal td { padding: 2mm 1mm !important; }
+    #pos-receipt-modal .pos-receipt-body { overflow: visible !important; max-height: none !important; }
+    #pos-receipt-modal .pos-receipt-paper { padding: 0 !important; }
   }
 </style>
 
@@ -234,7 +267,11 @@
     var noMatch = document.getElementById('products-no-match');
     var discountType = document.getElementById('discountType');
     var discountInput = document.getElementById('discount');
-    var paymentMethod = document.getElementById('paymentMethod');
+    var paymentMethodInputs = document.querySelectorAll('input[name="paymentMethod"]');
+    function paymentMethodValue() {
+      var checked = document.querySelector('input[name="paymentMethod"]:checked');
+      return checked ? checked.value : 'cash';
+    }
     var cashWrap = document.getElementById('cash-tendered-wrap');
     var cashTendered = document.getElementById('cashTendered');
     var changeDue = document.getElementById('change-due');
@@ -364,13 +401,15 @@
     });
 
     function syncPaymentMethod() {
-      var isCash = paymentMethod.value === 'cash';
+      var isCash = paymentMethodValue() === 'cash';
       cashWrap.hidden = !isCash;
       cashTendered.required = isCash;
       if (!isCash) cashTendered.value = '';
       recalculate();
     }
-    paymentMethod.addEventListener('change', syncPaymentMethod);
+    paymentMethodInputs.forEach(function (input) {
+      input.addEventListener('change', syncPaymentMethod);
+    });
 
     form.addEventListener('submit', function (event) {
       if (!lines.querySelector('[data-cart-row]')) {
@@ -384,7 +423,7 @@
         window.alert('Discount percentage must be between 0 and 100.');
         return;
       }
-      if (paymentMethod.value === 'cash' && cents(cashTendered.value) < cents(totalElement.textContent.replace(/[₱,]/g, ''))) {
+      if (paymentMethodValue() === 'cash' && cents(cashTendered.value) < cents(totalElement.textContent.replace(/[₱,]/g, ''))) {
         event.preventDefault();
         window.alert('Cash tendered must cover the sale total.');
       }

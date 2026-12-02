@@ -1,12 +1,101 @@
-{{#if success_msg}}
-  <div class="flash-success" role="status">
-    <span aria-hidden="true" class="font-bold">✓</span>
-    <span>{{success_msg}}</span>
-  </div>
-{{/if}}
-{{#if error_msg}}
-  <div class="flash-error" role="alert">
-    <span aria-hidden="true" class="font-bold">!</span>
-    <span>{{error_msg}}</span>
-  </div>
-{{/if}}
+<div class="toast-stack" data-toast-stack aria-live="polite" aria-atomic="false">
+  {{#if success_msg}}
+    {{#each success_msg}}
+      <div class="toast toast-success" role="status" data-toast data-toast-duration="3400">
+        <span class="toast-icon" aria-hidden="true">✓</span>
+        <p class="toast-message">{{this}}</p>
+        <button type="button" class="toast-close" data-toast-close aria-label="Dismiss notification">&times;</button>
+        <span class="toast-progress" aria-hidden="true"></span>
+      </div>
+    {{/each}}
+  {{/if}}
+  {{#if error_msg}}
+    {{#each error_msg}}
+      <div class="toast toast-error" role="alert" data-toast data-toast-duration="3400">
+        <span class="toast-icon" aria-hidden="true">!</span>
+        <p class="toast-message">{{this}}</p>
+        <button type="button" class="toast-close" data-toast-close aria-label="Dismiss notification">&times;</button>
+        <span class="toast-progress" aria-hidden="true"></span>
+      </div>
+    {{/each}}
+  {{/if}}
+</div>
+<script>
+  (function () {
+    if (window.__kitchainToastsReady) return;
+    window.__kitchainToastsReady = true;
+
+    var DEFAULT_DURATION = 3400;
+    var EXIT_DURATION = 180;
+
+    function dismiss(toast) {
+      if (!toast || toast.dataset.dismissed === "true") return;
+      toast.dataset.dismissed = "true";
+      toast.classList.add("is-leaving");
+      window.setTimeout(function () {
+        if (toast.parentNode) toast.parentNode.removeChild(toast);
+      }, EXIT_DURATION);
+    }
+
+    function arm(toast) {
+      if (!toast || toast.dataset.toastReady === "true") return;
+      toast.dataset.toastReady = "true";
+      var duration = Number(toast.dataset.toastDuration) || DEFAULT_DURATION;
+      var timer = window.setTimeout(function () {
+        dismiss(toast);
+      }, duration);
+
+      var close = toast.querySelector("[data-toast-close]");
+      if (close) {
+        close.addEventListener("click", function () {
+          window.clearTimeout(timer);
+          dismiss(toast);
+        });
+      }
+    }
+
+    function scan(root) {
+      (root || document).querySelectorAll("[data-toast]").forEach(arm);
+    }
+
+    if (document.readyState === "loading") {
+      document.addEventListener("DOMContentLoaded", function () { scan(document); });
+    } else {
+      scan(document);
+    }
+
+    window.KitChainToast = {
+      show: function (message, type) {
+        var stack = document.querySelector("[data-toast-stack]");
+        if (!stack || !message) return;
+        var isError = type === "error";
+        var toast = document.createElement("div");
+        toast.className = "toast " + (isError ? "toast-error" : "toast-success");
+        toast.setAttribute("role", isError ? "alert" : "status");
+        toast.setAttribute("data-toast", "");
+        toast.setAttribute("data-toast-duration", String(DEFAULT_DURATION));
+        toast.innerHTML = '<span class="toast-icon" aria-hidden="true">' + (isError ? "!" : "✓") + '</span>' +
+          '<p class="toast-message"></p>' +
+          '<button type="button" class="toast-close" data-toast-close aria-label="Dismiss notification">&times;</button>' +
+          '<span class="toast-progress" aria-hidden="true"></span>';
+        toast.querySelector(".toast-message").textContent = String(message);
+        stack.appendChild(toast);
+        arm(toast);
+      }
+    };
+
+    // File-upload forms submit through fetch, so their redirect response and
+    // server flash are consumed before the browser navigates. The form stores
+    // the message here so it still appears as a toast on the next page.
+    try {
+      var pending = window.sessionStorage.getItem("kitchain.pendingToast");
+      if (pending) {
+        window.sessionStorage.removeItem("kitchain.pendingToast");
+        var parsed = JSON.parse(pending);
+        if (parsed && parsed.message) {
+          window.KitChainToast.show(parsed.message, parsed.type === "error" ? "error" : "success");
+        }
+      }
+    } catch (error) {}
+  })();
+</script>

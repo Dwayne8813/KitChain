@@ -28,7 +28,7 @@
                 <option value="">Select product</option>
                 {{#each products}}<option value="{{id}}">{{name}} ({{sku}})</option>{{/each}}
               </select>
-              <input name="quantity[]" type="number" min="0.001" step="0.001" required placeholder="Quantity" aria-label="Quantity" class="rounded-lg border border-slate-300 px-3 py-2">
+              <input name="quantity[]" type="number" min="1" step="1" required placeholder="Quantity" aria-label="Quantity" class="rounded-lg border border-slate-300 px-3 py-2">
               <input name="unitCost[]" type="number" min="0" step="0.01" required placeholder="Unit cost" aria-label="Unit cost" class="rounded-lg border border-slate-300 px-3 py-2">
               <button type="button" class="remove-line rounded-lg px-3 py-2 text-sm text-rose-700 hover:bg-rose-50">Remove</button>
             </div>
@@ -39,7 +39,7 @@
                 <option value="">Select product</option>
                 {{#each products}}<option value="{{id}}">{{name}} ({{sku}})</option>{{/each}}
               </select>
-              <input name="quantity[]" type="number" min="0.001" step="0.001" required placeholder="Quantity" aria-label="Quantity" class="rounded-lg border border-slate-300 px-3 py-2">
+              <input name="quantity[]" type="number" min="1" step="1" required placeholder="Quantity" aria-label="Quantity" class="rounded-lg border border-slate-300 px-3 py-2">
               <input name="unitCost[]" type="number" min="0" step="0.01" required placeholder="Unit cost" aria-label="Unit cost" class="rounded-lg border border-slate-300 px-3 py-2">
               <button type="button" class="remove-line rounded-lg px-3 py-2 text-sm text-rose-700 hover:bg-rose-50">Remove</button>
             </div>

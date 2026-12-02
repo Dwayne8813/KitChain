@@ -22,7 +22,10 @@
       <div class="rounded-xl border border-slate-200 bg-white p-5">
       <p class="text-xs uppercase tracking-wide text-slate-500">Payment</p>
       {{#if order.payment}}
-        <p class="mt-2 capitalize text-slate-800">{{order.payment.method}} · {{order.payment.status}}</p>
+        <p class="mt-2 flex items-center gap-2 text-slate-800">
+          {{#if (eq order.payment.method "gcash")}}<img class="gcash-inline-logo" src="/images/gcash-logo.svg" alt="GCash logo">{{/if}}
+          <span class="capitalize">{{order.payment.method}} · {{order.payment.status}}</span>
+        </p>
       {{else}}
         <p class="mt-2 text-slate-600">Payment details unavailable</p>
       {{/if}}

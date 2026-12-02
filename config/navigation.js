@@ -2,7 +2,6 @@ const ALL_ROLES = ["admin", "manager", "cashier", "staff", "customer"];
 
 export const SIDEBAR_ITEMS = [
   { group: "Overview", label: "Dashboard", href: "/dashboard", roles: ["admin", "manager", "staff", "cashier"], guard: "requireAuth" },
-  { group: "Overview", label: "Notifications", href: "/notifications", roles: ["admin", "manager", "staff", "cashier"], guard: "requireAuth" },
 
   { group: "Sales & Orders", label: "POS", href: "/pos", roles: ["admin", "manager", "staff", "cashier"], guard: "requirePosUser" },
   { group: "Sales & Orders", label: "Sales reports", href: "/pos/reports", roles: ["admin", "manager", "staff", "cashier"], guard: "requirePosUser" },
@@ -13,9 +12,6 @@ export const SIDEBAR_ITEMS = [
 
   { group: "Inventory & Purchasing", label: "Inventory", href: "/inventory", roles: ["admin", "manager"], guard: "requireManager" },
   { group: "Inventory & Purchasing", label: "Waste log", href: "/inventory/waste", roles: ["admin", "manager"], guard: "requireManager" },
-  { group: "Inventory & Purchasing", label: "Stock movements", href: "/inventory/movements", roles: ["admin", "manager"], guard: "requireManager" },
-  { group: "Inventory & Purchasing", label: "Purchases", href: "/purchases", roles: ["admin", "manager"], guard: "requireManager" },
-  { group: "Inventory & Purchasing", label: "Receive stock", href: "/pos/receive", roles: ["admin", "manager"], guard: "requireManager" },
 
   { group: "People", label: "Employees", href: "/hr/employees", roles: ["admin", "manager"], guard: "requireManager" },
   { group: "People", label: "Attendance", href: "/hr/attendance", roles: ["admin", "manager"], guard: "requireManager" },
@@ -40,7 +36,6 @@ export const SIDEBAR_ITEMS = [
   { group: "My Activity", label: "My orders", href: "/orders", roles: ["customer"], guard: "requireCustomer" },
   { group: "My Activity", label: "My requests", href: "/requests", roles: ["customer"], guard: "requireStoreCustomer" },
   { group: "My Activity", label: "Request catering/delivery", href: "/requests/new", roles: ["customer"], guard: "requireStoreCustomer" },
-  { group: "My Activity", label: "Notifications", href: "/notifications", roles: ["customer"], guard: "requireAuth" },
 
   { group: "Account", label: "My account", href: "/account", roles: ALL_ROLES, guard: "requireAuth", pinned: true },
   { group: "Account", label: "Log out", action: "/logout", method: "post", roles: ALL_ROLES, guard: "requireAuth", pinned: true }
